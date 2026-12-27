@@ -1,7 +1,7 @@
 # Product demo UI standard
 
 Status: Active repository standard<br>
-Scope: `/qr`, `/pullground`, and future product demo pages
+Scope: `/qr`, `/pullground`, `/cooper`, and future product demo pages
 
 [Back to global standards](README.md)
 
@@ -46,6 +46,9 @@ Do not re-create these controls with product-specific markup, inline geometry,
 or CSS overrides. Keep product-only artwork, hints, and content layouts in the
 owning design. Extend the shared implementation when a common capability is
 needed, then verify every registered demo.
+
+Hosted demos request the GitHub star count. A standalone demo opened via
+`file:` uses the shared fallback count and makes no request to GitHub.
 
 ## Geometry and responsive behavior
 

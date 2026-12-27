@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { cooperModulePlugin } from './scripts/cooper/module.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, URL } from 'node:url';
 import { dotonboriAssetPlugin } from './scripts/dotonbori-asset-plugin.mjs';
@@ -34,7 +35,7 @@ const notoNoticePlugin: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), shibuyaAssetPlugin(), dotonboriAssetPlugin(), notoNoticePlugin],
+  plugins: [react(), shibuyaAssetPlugin(), dotonboriAssetPlugin(), notoNoticePlugin, cooperModulePlugin()],
   resolve: {
     alias: [
       {

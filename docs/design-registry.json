@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "demoRoutes": ["/qr", "/pullground"],
+  "demoRoutes": ["/qr", "/pullground", "/cooper"],
   "sharedSourcePaths": [
     "src/styles/design-tokens.css",
     "src/index.css",
@@ -77,6 +77,24 @@
         "src/utils"
       ],
       "docsDirectory": "docs/designqr-editor",
+      "documents": {
+        "index": "README.md",
+        "style": "style-principles.md",
+        "colors": "color-mappings.md"
+      }
+    },
+    {
+      "id": "cooper",
+      "name": "Cooper",
+      "routes": ["/cooper"],
+      "sourcePaths": [
+        "packages/cooper",
+        "examples/cooper-consumer",
+        "scripts/demo-video-scenarios/cooper.json",
+        "scripts/cooper",
+        "src/cooper"
+      ],
+      "docsDirectory": "docs/cooper",
       "documents": {
         "index": "README.md",
         "style": "style-principles.md",

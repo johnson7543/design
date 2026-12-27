@@ -1,0 +1,11 @@
+{
+  "name": "cooper-consumer",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@johnson7543/cooper": "file:../../artifacts/cooper/dist/cooper.tgz",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

@@ -1,0 +1,142 @@
+// Exercise the exact module delivered to a web app, independently of the React demo.
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+
+const folder = 'artifacts/cooper/dist/';
+const source = await readFile(folder+'cooper.js','utf8');
+assert.doesNotMatch(source, /\.png|\.webp|\.glb|drawImage\(|new Image\(|rig\.json|manifest\.json/i);
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/opt/google/chrome/chrome',
+  args: ['--no-sandbox', '--disable-dev-shm-usage'], headless: true });
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 640, height: 480, deviceScaleFactor: 2 });
+  const result = await page.evaluate(async code => {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, mountCooper, mountCooperCursor } = await import(url);
+    URL.revokeObjectURL(url);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const w = canvas.width = 192, h = canvas.height = 182;
+    const failures = [];
+    let count = 0, jointCount = 0, minPadding = Infinity;
+    for (const [action, spec] of Object.entries(actions)) {
+      for (let direction = 0; direction < 8; direction++) {
+        const signatures = new Set();
+        for (let i=0; i<spec.frames; i++) {
+          const time = sampleTime(action,i);
+          const pose = samplePose(action,direction,time);
+          const data = solve(pose);
+          const points = [...data.body, ...data.ears.flatMap(e => [e.base,e.tip]), ...data.tail,
+            ...data.legs.flatMap(leg => [leg.root,leg.knee,leg.foot,leg.toe])];
+          const label = [action,direction,i].join('/');
+          if (points.length !== 35 || !points.every(p => [p.x,p.y,p.depth].every(Number.isFinite))) throw Error('Bad pose '+label);
+          jointCount += points.length;
+          ctx.clearRect(0,0,w,h);
+          drawCooper(ctx, { pose });
+          const pixels = ctx.getImageData(0,0,w,h).data;
+          let visible = 0, padding = Infinity, signature = 0;
+          for (let index=3; index<pixels.length; index+=4) {
+            if (pixels[index] < 8) continue;
+            const x = (index>>2)%w, y = Math.floor((index>>2)/w);
+            visible++;
+            padding = Math.min(padding,x,w-1-x,y,h-1-y);
+            signature = Math.imul(signature ^ index ^ pixels[index-1] ^ pixels[index],16777619);
+          }
+          minPadding = Math.min(padding,minPadding);
+          if (visible < 500 || padding < 1) failures.push({ label, visible, padding });
+          signatures.add(signature);
+          count++;
+        }
+        if (signatures.size < spec.frames*.6) failures.push({ action, direction, unique: signatures.size });
+      }
+    }
+    const a = samplePose('walk',7.9,.12), b = samplePose('run',.1,.18);
+    const blend = blendPose(a,b,.5);
+    if (Math.abs(Math.sin(blend.root.yaw)) > .01) throw Error('Turn crossed the long arc');
+    const copy = JSON.parse(JSON.stringify(blend));
+    if (JSON.stringify(solve(copy).legs) !== JSON.stringify(solve(blend).legs)) throw Error('Pose serialization changed IK');
+    // An arbitrary fractional pose must render deterministically between Inspector samples.
+    const snapshot = options => {
+      ctx.clearRect(0,0,w,h);
+      drawCooper(ctx,options);
+      return canvas.toDataURL();
+    };
+    const pose = { action: 'walk', direction: 1.448, time: .125 };
+    const sample = snapshot(pose);
+    if (sample === snapshot({...pose,time:.126}) || sample === snapshot({...pose,direction:1.501}) ||
+        sample !== snapshot(pose) || sample === snapshot({...pose,bones:true})) throw Error('Fractional pose or bones failure');
+
+    canvas.style.width = '480px';
+    canvas.style.height = '320px';
+    document.body.append(canvas);
+    const player = mountCooper(canvas);
+    if (canvas.width !== 960 || canvas.height !== 640) throw Error('DPR mismatch');
+    player.command('meow');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (canvas.dataset.clip !== 'meow') throw Error('Module command failed');
+    player.destroy();
+    if (canvas.dataset.clip || canvas.style.touchAction || canvas.hasAttribute('tabindex')) throw Error('Unmount failed');
+    canvas.remove();
+    const bare = document.createElement('canvas');
+    document.body.append(bare);
+    const minimal = mountCooper(bare);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (bare.clientWidth !== 300 || bare.width !== 600) throw Error('Intrinsic canvas resized repeatedly');
+    minimal.destroy();
+    if (bare.width !== 300 || bare.style.width) throw Error('Canvas size was not restored');
+    bare.remove();
+    const cursor = mountCooperCursor({ size: 64 });
+    const overlay = document.querySelector('.cooper-cursor');
+    for (const [button, action] of [[0, 'pawLeft'], [1, 'pawBoth'], [2, 'pawRight']]) {
+      const event = new PointerEvent('pointerdown', { pointerType: 'mouse', clientX: 636, clientY: 476, cancelable: true, button });
+      if (!document.body.dispatchEvent(event) || overlay.hidden || overlay.dataset.clip !== action) {
+        throw Error('Cursor blocked input or missed ' + action);
+      }
+    }
+    const bounds = overlay.getBoundingClientRect();
+    if (overlay.width !== 256 || bounds.x + bounds.width/2 !== 636 || bounds.y + bounds.height/2 !== 476) {
+      throw Error('Cursor hotspot moved at the viewport edge');
+    }
+    cursor.command('meow');
+    if (overlay.dataset.clip !== 'meow') throw Error('Cursor command failed');
+    const centerAlpha = () => overlay.getContext('2d').getImageData(overlay.width/2, overlay.height/2, 1, 1).data[3];
+    cursor.configure({ mode: 'beside' });
+    if (overlay.hidden || centerAlpha() || document.querySelector('[data-cooper-cursor-active]')) {
+      throw Error('Beside mode changed the native cursor or drew a second pointer');
+    }
+    cursor.configure({ mode: 'replace' });
+    if (overlay.width !== 256 || !centerAlpha() || overlay.dataset.clip !== 'meow' ||
+        getComputedStyle(document.elementFromPoint(636, 476)).cursor !== 'none') {
+      throw Error('Switching cursor mode lost the current pointer, size or action');
+    }
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+    document.body.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', clientX: 636, clientY: 476 }));
+    if (!overlay.hidden || document.querySelector('[data-cooper-cursor-active]')) throw Error('Touch kept a mouse cursor');
+    cursor.destroy();
+    document.body.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }));
+    if (overlay.isConnected || document.querySelector('[data-cooper-cursor-active]')) throw Error('Cursor unmount failed');
+    canvas.width = 960;
+    canvas.height = 570;
+    ctx.fillStyle = '#d8e5f0';
+    ctx.fillRect(0,0,960,570);
+    const poses = [['idle',1,.19],['walk',2,.26],['meow',0,.51],['pawBoth',7,.16],['stretch',2,1.2],['sleep',0,.3]];
+    poses.forEach(([action,direction,time],i) => drawCooper(ctx, { action,direction,time,
+      size: 317, x: (i%3+.5)*320, y: (Math.floor(i/3)+.5)*285, shadow: true }));
+    const gallery = canvas.toDataURL().split(',')[1];
+    canvas.width = 888;
+    canvas.height = 392;
+    ctx.fillStyle = '#d8e5f0';
+    ctx.fillRect(0,0,888,392);
+    for (const i of [0,1]) drawCooper(ctx, { action: 'walk', direction: 2, time: .12, bones: !!i,
+      x: 222 + 444*i, y: 207, size: 539, shadow: true });
+    return { count, jointCount, minPadding, failures, gallery, bones: canvas.toDataURL().split(',')[1] };
+  },source);
+  console.log('Checked',result.count,'Canvas samples and',result.jointCount,'joint positions. Minimum transparent padding',result.minPadding);
+  assert.equal(result.count,3568);
+  assert.deepEqual(result.failures.slice(0,12), []);
+  await writeFile(folder+'cooper-canvas.png',Buffer.from(result.gallery,'base64'));
+  await writeFile(folder+'cooper-canvas-rig.png',Buffer.from(result.bones,'base64'));
+} finally {
+  await browser.close();
+}

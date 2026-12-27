@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "id": "cooper",
+  "product": "Cooper",
+  "description": "Play with Cooper. Show the two-paw leap, meow, roll and purring spin. Frame the mat and yarn while the real controls stay outside the crop.",
+  "route": "/cooper",
+  "windowTitle": "Cooper — Design",
+  "readySelector": "canvas.cooper-play[data-clip]",
+  "settleMs": 410,
+  "viewport": {
+    "width": 576,
+    "height": 1024,
+    "deviceScaleFactor": 1,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "recording": {
+    "fps": 60,
+    "durationSeconds": 8,
+    "output": "public/previews/cooper.mp4",
+    "poster": "public/previews/cooper.webp",
+    "posterAtSeconds": 1.91,
+    "posterQuality": 82,
+    "size": {
+      "width": 720,
+      "height": 1280
+    },
+    "crf": 22,
+    "crop": {
+      "width": 324,
+      "height": 576,
+      "x": 126,
+      "y": 136
+    }
+  },
+  "quality": {
+    "contactSheetFps": 2,
+    "motionChecks": [
+      {
+        "label": "two paws",
+        "startSeconds": 0.71,
+        "durationSeconds": 0.35,
+        "maxConsecutiveDuplicateFrames": 0,
+        "contactSheetFps": 14
+      },
+      {
+        "label": "meow",
+        "startSeconds": 1.83,
+        "durationSeconds": 0.7,
+        "maxConsecutiveDuplicateFrames": 0,
+        "contactSheetFps": 9
+      },
+      {
+        "label": "roll",
+        "startSeconds": 3.35,
+        "durationSeconds": 0.52,
+        "maxConsecutiveDuplicateFrames": 0,
+        "contactSheetFps": 12
+      },
+      {
+        "label": "purr",
+        "startSeconds": 4.56,
+        "durationSeconds": 2.2,
+        "maxConsecutiveDuplicateFrames": 0,
+        "contactSheetFps": 5
+      }
+    ]
+  },
+  "actions": [
+    {
+      "action": "wait",
+      "ms": 400
+    },
+    {
+      "action": "click",
+      "selector": "[data-action=\"pawBoth\"]"
+    },
+    {
+      "action": "wait",
+      "ms": 880
+    },
+    {
+      "action": "click",
+      "selector": "[data-action=\"meow\"]"
+    },
+    {
+      "action": "wait",
+      "ms": 1460
+    },
+    {
+      "action": "click",
+      "selector": "[data-action=\"roll\"]"
+    },
+    {
+      "action": "wait",
+      "ms": 1040
+    },
+    {
+      "action": "click",
+      "selector": "[data-action=\"purr360\"]"
+    },
+    {
+      "action": "wait",
+      "ms": 2750
+    },
+    {
+      "action": "click",
+      "selector": "[data-action=\"pawLeft\"]"
+    }
+  ],
+  "application": {
+    "consumerFiles": [
+      "src/platform/DesignHomePage.tsx"
+    ],
+    "videoPublicPath": "/previews/cooper.mp4",
+    "posterPublicPath": "/previews/cooper.webp"
+  },
+  "assertions": [
+    {
+      "selector": ".cooper-play",
+      "attribute": {
+        "name": "data-clip",
+        "value": "idle"
+      }
+    }
+  ]
+}

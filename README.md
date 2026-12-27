@@ -13,6 +13,9 @@ Try [Design QR](https://design.johnson7543.com/qr) to turn a URL into a seasonal
 Try [Pullground](https://design.johnson7543.com/pullground) for playful pull
 gestures with basketball, darts, bowling, and stone skipping.
 
+Open Cooper at `/cooper` to try an animated cat cursor, play with yarn,
+inspect the animation rig and export a working React example.
+
 ## Run the app locally
 
 ```bash
@@ -48,3 +51,12 @@ Reusable React component for playful pull gestures with basketball, darts, bowli
 [`packages/pullground`](packages/pullground). See its
 [`README`](packages/pullground/README.md) for installation, examples, props, and
 themes.
+
+### Cooper
+
+Wrap your React 19 app in `<CooperProvider>` from
+[`@johnson7543/cooper`](packages/cooper/README.md) to make Cooper the page cursor.
+Use `<Cooper />` for an interactive playground or `<CooperAnimation />` for playback. Run
+`npm run pack:cooper` or download the package from the demo's React export.
+See the [example app](examples/cooper-consumer/App.tsx) for interactivity,
+playback and ref commands.

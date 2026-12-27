@@ -10,6 +10,7 @@ Repository setup stays in the root [README](../README.md).
 | [DesignQR package](designqr-package/README.md) | Public player, rendering, themes, city assets, integrations, and releases | `packages/designqr/` |
 | [DesignQR editor UI](designqr-editor/README.md) | Controls, theme editing, logo crop, sharing, and responsive editor layout | `src/App.tsx`, `src/components/`, `src/editor/` |
 | [Pullground](pullground/README.md) | Reusable pull actions, basketball/dart/bowling/stone skipping interactions, and demo | `packages/pullground/`, `src/pullground/` |
+| [Cooper](cooper/README.md) | React components, Canvas module, playground and Inspector | `packages/cooper/`, `src/cooper/`, `scripts/cooper/` |
 | [Demo-video workflow](demo-videos/README.md) | Recording and verifying product previews | `scripts/record-demo-video.mjs` |
 
 The editor consumes the package. A change to artwork, QR rendering, export, or

@@ -38,7 +38,7 @@ prototype or earlier plan is needed for maintenance.
 | Catalog video | [Recording scenario](../../scripts/demo-video-scenarios/pullground.json), following the [demo-video workflow](../demo-videos/README.md) |
 | Social video for X | [Full-page capture scenario](../../scripts/demo-video-scenarios/pullground-social.json) and [sharing-video workflow](../demo-videos/README.md#pullground-video-for-x) |
 | Shared demo chrome | [`src/demo-ui/`](../../src/demo-ui), shared with DesignQR |
-| Shared GitHub control | [GitHubLink](../../src/components/GitHubLink.tsx), also used by DesignQR |
+| Shared GitHub control | [GitHubLink](../../src/components/GitHubLink.tsx), also used by DesignQR and [Cooper](../cooper/README.md) |
 | Export dialog | [ExportModal](../../src/pullground/ExportModal.tsx), using DesignQR's modal styles |
 | Copyable React examples | [Basketball](../../src/pullground/react-example.tsx), [Dart](../../src/pullground/react-dart-example.tsx), [Bowling](../../src/pullground/react-bowling-example.tsx), [Stone skipping](../../src/pullground/react-stone-example.tsx), [theme generator](../../src/pullground/react-example-source.ts), and [copy interface](../../src/pullground/ReactExample.tsx) |
 | Shared code renderer | [CodeView](../../src/components/CodeView.tsx), also used by DesignQR's Share modal |

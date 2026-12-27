@@ -33,6 +33,7 @@ introduces.
 | Catalog heading | Centered display title followed by one restrained descriptive line. |
 | Catalog card | Entire preview is the link target; media stays 9:16, covered, noninteractive, and does not compete with platform navigation. |
 | Pullground preview | Recorded 16-second game loop linking to `/pullground`: a basket, full-power backboard smash, dart throw, bowling strike, and skipping stone. Returns to Basketball for the loop. Uses the same portrait video component as DesignQR, with a WebP poster showing the held basketball. No live gameplay runs on the catalog. |
+| Cooper preview | The third card links to `/cooper`. Its [eight-second recording](../../scripts/demo-video-scenarios/cooper.json) shows a two-paw leap, meow, roll and purring turn. Use the shared muted video player and the meow poster. Load the interactive React component when the visitor opens the demo. |
 | Route loading | Full-viewport seasonal surface with a compact status label and motion-safe spinner. |
 | Not found | Centered message, one brand mark, concise explanation, and one primary route back home. |
 | Footer | Copyright only unless a future platform-level requirement is documented. |

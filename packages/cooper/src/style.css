@@ -1,0 +1,14 @@
+:where(.cooper-pet, .cooper-animation) {
+  display: block;
+  width: 100%;
+}
+
+:where(.cooper-pet) {
+  height: 360px;
+  touch-action: none;
+  user-select: none;
+}
+
+:where(.cooper-animation) {
+  aspect-ratio: 20 / 19;
+}

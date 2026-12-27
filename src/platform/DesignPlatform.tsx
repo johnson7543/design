@@ -6,6 +6,7 @@ import { DesignNotFoundPage } from './DesignNotFoundPage';
 const DesignQRApp = lazy(() => import('../App'));
 const DesignQREmbedRoute = lazy(() => import('../routes/DesignQREmbedRoute'));
 const PullgroundPage = lazy(() => import('../pullground/PullgroundPage'));
+const CooperPage = lazy(() => import('../cooper/CooperPage'));
 
 interface PageMetadataProps {
   title: string;
@@ -94,6 +95,17 @@ function PullgroundRoute() {
   );
 }
 
+function CooperRoute() {
+  return (
+    <>
+      <PageMetadata title="Cooper — Design" description="Play with an interactive Canvas cat for React. Try gestures, inspect the rig and export a working example." />
+      <Suspense fallback={<div className="design-route-loading" role="status"><span aria-hidden="true" />Opening Cooper…</div>}>
+        <CooperPage />
+      </Suspense>
+    </>
+  );
+}
+
 export function DesignPlatform() {
   return (
     <BrowserRouter>
@@ -102,6 +114,7 @@ export function DesignPlatform() {
         <Route path="/qr" element={<DesignQRRoute />} />
         <Route path="/qr/embed" element={<DesignQREmbedPlayerRoute />} />
         <Route path="/pullground" element={<PullgroundRoute />} />
+        <Route path="/cooper" element={<CooperRoute />} />
         <Route path="/refresh" element={<Navigate to="/pullground" replace />} />
         <Route path="*" element={<NotFoundRoute />} />
       </Routes>

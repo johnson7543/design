@@ -78,6 +78,12 @@ const designs = [
     video: '/previews/pullground.mp4',
     poster: '/previews/pullground.webp',
   },
+  {
+    title: 'Cooper',
+    path: '/cooper',
+    video: '/previews/cooper.mp4',
+    poster: '/previews/cooper.webp',
+  },
 ];
 
 export function DesignHomePage() {

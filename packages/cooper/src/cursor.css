@@ -1,0 +1,19 @@
+canvas.cooper-cursor {
+  all: initial;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  pointer-events: none !important;
+  user-select: none;
+  will-change: transform;
+}
+
+canvas.cooper-cursor[hidden] {
+  display: none !important;
+}
+
+/* Only the current hit target loses its system pointer. */
+[data-cooper-cursor-active] {
+  cursor: none !important;
+}

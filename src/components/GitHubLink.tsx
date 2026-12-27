@@ -31,6 +31,7 @@ export function GitHubLink({ productName }: { productName: string }) {
   );
 
   useEffect(() => {
+    if (window.location.protocol === 'file:') return;
     const controller = new AbortController();
 
     void fetch(DESIGN_GITHUB_API_URL, {

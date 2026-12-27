@@ -1,0 +1,168 @@
+// Exercise the actual download outside the workspace, with the app's own React peer.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build, preview } from 'vite';
+import puppeteer from 'puppeteer-core';
+
+const archive = resolve('artifacts/cooper/dist/cooper.tgz');
+const fixture = await mkdtemp(join(tmpdir(), 'cooper-consumer-'));
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: fixture, stdio: 'inherit' });
+let browser, server;
+try {
+  await cp('examples/cooper-consumer', fixture, {
+    recursive: true, filter: path => !path.includes('node_modules') && !path.endsWith('/dist'),
+  });
+  const pkg = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8'));
+  pkg.dependencies['@johnson7543/cooper'] = 'file:' + archive;
+  for (const name of ['react', 'react-dom', '@types/react', '@types/react-dom']) {
+    pkg.dependencies[name] = JSON.parse(await readFile(join('node_modules',name,'package.json'), 'utf8')).version;
+  }
+  await writeFile(join(fixture, 'package.json'), JSON.stringify(pkg));
+  run('npm', ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund']);
+  const folder = join(fixture,'node_modules/@johnson7543/cooper');
+  const readme = await readFile(join(folder,'README.md'), 'utf8');
+  const samples = [...readme.matchAll(/^`{3}tsx\s*\n([\s\S]*?)^`{3}/gm)];
+  assert.ok(samples.length >= 4);
+  for (const [i, sample] of samples.entries()) await writeFile(join(fixture, 'readme-'+i+'.tsx'), sample[1]);
+  run(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json']);
+  run(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { createRequire } from 'node:module';
+    import { createElement } from 'react';
+    import { renderToString } from 'react-dom/server';
+    import * as esm from '@johnson7543/cooper';
+    const cjs = createRequire(import.meta.url)('@johnson7543/cooper');
+    for (const api of [esm, cjs]) {
+      assert.equal(Object.keys(api.actions).length,16);
+      assert.equal(typeof api.useCooper, 'function');
+      const app = createElement('main', null, 'My app');
+      assert.equal(renderToString(createElement(api.CooperProvider, null, app)), '<main>My app</main>');
+      for (const component of [api.Cooper, api.CooperAnimation]) {
+        assert.equal(typeof component,'function');
+        assert.match(renderToString(createElement(component)), /<canvas/);
+      }
+    }
+  `]);
+  await build({ root: fixture, configFile: false, logLevel: 'warn' });
+  server = await preview({ root: fixture, configFile: false, preview: { host: '127.0.0.1', port: 0 } });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/opt/google/chrome/chrome',
+    args: ['--no-sandbox','--disable-dev-shm-usage'] });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (['image','media'].includes(request.resourceType())) errors.push('Unexpected asset: ' + request.resourceType());
+  });
+  await page.setViewport({ width: 600, height: 700, deviceScaleFactor: 2 });
+  await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
+  await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+  const button = label => page.click('button::-p-aria(' + label + ')');
+  const pet = '.cooper-pet';
+  const image = selector => page.$eval(selector, node => node.toDataURL());
+  await page.waitForSelector(pet+'[data-clip="idle"]');
+  assert.ok(await page.$eval(pet, node => node.width === node.clientWidth*2 && node.height === 720));
+  const initial = await image(pet);
+  const walk = await image('.cooper-animation');
+  await button('Pause');
+  await button('Meow');
+  assert.equal(await image(pet), initial, 'Paused instance accepted a command');
+  await button('Switch coat');
+  assert.notEqual(await image(pet), initial, 'Coat update missing');
+  assert.equal(await image('.cooper-animation'), walk, 'Independent preview was changed');
+  await button('Resume');
+  await button('Meow');
+  await page.waitForFunction(() => document.querySelector('output').textContent === 'meow');
+  await button('Hide');
+  assert.equal(await page.$(pet), null);
+  await button('Show');
+  await page.waitForSelector(pet+'[data-clip="idle"]');
+  await page.focus(pet);
+  await page.keyboard.press('Space');
+  await page.waitForSelector(pet+'[data-clip="pawBoth"]');
+  const cursor = 'canvas.cooper-cursor';
+  const hidden = async () => {
+    assert.equal(await page.$eval(cursor, node => node.hidden), true);
+    assert.equal(await page.$('[data-cooper-cursor-active]'), null);
+  };
+  await page.hover('a');
+  await hidden();
+  const nativeLinkCursor = await page.$eval('a', node => getComputedStyle(node).cursor);
+  await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'no-preference'}]);
+  await page.waitForFunction(snapshot => document.querySelector('.cooper-animation').toDataURL() !== snapshot, {}, walk);
+  // The pointer still targets the original app. The overlay must never become a hit target.
+  await page.hover('a');
+  await page.waitForSelector(cursor + ':not([hidden])', { timeout: 3000 });
+  assert.equal(await page.$$eval(cursor, nodes => nodes.length), 1);
+  assert.ok(await page.$eval(cursor, node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const link = document.elementFromPoint(x + width/2, y + height/2);
+    const style = getComputedStyle(node);
+    return node.parentNode === document.body && node.width === width*2 && node.height === height*2 &&
+      node.getAttribute('aria-hidden') === 'true' && style.pointerEvents === 'none' && style.position === 'fixed' &&
+      link.tagName === 'A' && getComputedStyle(link).cursor === 'none';
+  }));
+  const overlay = await page.$(cursor);
+  const centerAlpha = () => overlay.evaluate(node =>
+    node.getContext('2d').getImageData(node.width/2, node.height/2, 1, 1).data[3]);
+  assert.equal(await centerAlpha(), 255);
+  await button('Beside cursor');
+  assert.equal(await page.$('[data-cooper-cursor-active]'), null);
+  assert.equal(await centerAlpha(), 0, 'Beside mode kept a second click point');
+  await page.hover('a');
+  assert.equal(await page.$eval('a', node => getComputedStyle(node).cursor), nativeLinkCursor);
+  assert.ok(await overlay.evaluate(node => node.isConnected && !node.hidden &&
+    node.getContext('2d').getImageData(0, 0, node.width, node.height).data.some(value => value > 0)));
+  await page.click('a');
+  await page.waitForFunction(() => location.hash === '#animation');
+  await button('Cursor meow');
+  await page.waitForSelector(cursor + '[data-clip="meow"]', { timeout: 2000 });
+  await button('Replace cursor');
+  assert.equal(await centerAlpha(), 255);
+  assert.equal(await page.$$eval(cursor, nodes => nodes.length), 1);
+  await page.hover('a');
+  assert.equal(await page.$eval('a', node => getComputedStyle(node).cursor), 'none');
+  await page.click('input[aria-label="Try typing"]');
+  await hidden();
+  await page.keyboard.type('Hello, Cooper!');
+  assert.equal(await page.$eval('input[aria-label="Try typing"]', node => node.value), 'Hello, Cooper!');
+  const slider = await page.$('input[type=range]');
+  const track = await slider.boundingBox();
+  await page.mouse.move(track.x + track.width/2, track.y + track.height/2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width - 8, track.y + track.height/2, { steps: 5 });
+  await page.mouse.up();
+  assert.ok(await slider.evaluate(node => node.valueAsNumber > 85));
+  await hidden();
+  await page.hover('[data-cooper-cursor="native"]');
+  await hidden();
+  await page.hover(pet);
+  await hidden();
+  await page.evaluate(() => { document.body.style.minHeight = '200vh'; });
+  await page.mouse.move(380, 650);
+  await page.mouse.wheel({ deltaY: 100 });
+  await page.waitForFunction(() => scrollY > 0);
+  await page.waitForSelector(cursor + '[data-clip="roll"]', { timeout: 2000 });
+  await page.keyboard.press('Tab');
+  await hidden();
+  await page.evaluate(() => scrollTo(0, 0));
+  await button('Disable cursor');
+  assert.equal(await page.$(cursor), null);
+  await page.hover('a');
+  assert.notEqual(await page.$eval('a', node => getComputedStyle(node).cursor), 'none');
+  assert.equal(await page.$('[data-cooper-cursor-active]'), null);
+  await button('Enable cursor');
+  await page.hover('a');
+  await page.waitForSelector(cursor + ':not([hidden])');
+  await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
+  await page.waitForSelector(cursor + '[hidden]', { timeout: 2000 });
+  await hidden();
+  assert.deepEqual(errors, []);
+  console.log('Cooper archive passed TypeScript, README, ESM, CommonJS, SSR, cursor and player checks.');
+} finally {
+  await browser?.close();
+  if (server) await new Promise(resolve => server.httpServer.close(resolve));
+  await rm(fixture, { recursive: true, force: true });
+}

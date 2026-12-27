@@ -1,0 +1,159 @@
+# Cooper
+
+Cooper is a black cat drawn in real time with Canvas 2D. The [Playground,
+Cursor and Inspector views](../../src/cooper/CooperPage.tsx) at `/cooper` share a procedural
+rig with 16 actions, continuous rotation and eight compass presets. The seven
+local photos inform Cooper's proportions and expressions. The
+[Cat Cursor playground](https://cat-cursor-xi.vercel.app/#play) and its
+[JavaScript](https://cat-cursor-xi.vercel.app/app.js) informed the gestures
+and projection approach. Cooper runs entirely from local code and bundled sound.
+
+| Document | Status | Purpose |
+| --- | --- | --- |
+| [Interface style principles](style-principles.md) | Active | Likeness, stage, gesture table, timing and inspection |
+| [Color mappings](color-mappings.md) | Active | Coats, facial details, bones, textiles and controls |
+
+## Use Cooper in React
+
+The [React 19 package](../../packages/cooper/README.md) includes TypeScript
+declarations, ES modules, CommonJS and scoped styles. In the Design app,
+choose the Cooper card or visit `/cooper`. Open Export, select React and
+download `cooper.tgz`. With the archive in the consuming project's root, run
+`npm install ./cooper.tgz`. The workspace builds the same file with
+`npm run pack:cooper` in `artifacts/cooper/dist/`.
+
+Choose **Cursor** to try Cooper across the page. **Replace cursor** uses
+Cooper and a gold click point. **Beside cursor** keeps your usual pointer
+and places Cooper next to it. Wrap the app once, above its routes, to keep
+Cooper active during navigation.
+
+```tsx
+import { CooperProvider } from '@johnson7543/cooper';
+import App from './App';
+
+export default function Root() {
+  return <CooperProvider mode="beside" size={72}><App /></CooperProvider>;
+}
+```
+
+Set `mode="replace"` or omit the prop for the default. Change the prop
+to switch modes in place. In a descendant component, get
+`const { mode, command } = useCooper()` during render and call
+`command('meow')` in the click handler.
+Pass `enabled={false}` to remove the cursor without unmounting the app.
+Mark a subtree with `data-cooper-cursor="native"` for its own pointer.
+The [package README](../../packages/cooper/README.md) lists pointer exceptions
+and includes a complete example of using the hook.
+
+The playground uses `Cooper` for live input. Inspector uses
+`CooperAnimation` to drive each pose from an action, direction and time.
+The React and JavaScript examples reflect the view, cursor mode, size, coat
+and skeleton toggle.
+The [consumer example](../../examples/cooper-consumer/App.tsx) uses all
+three components without the Design app's styles or controls.
+
+## Use Cooper without React
+
+Run `npm run dev` and open `/cooper`. Select Export, JavaScript and download **cooper.js**.
+Alternatively, run `npm run bundle:cooper` to write the module and a self-contained
+`cooper.html` demo to `artifacts/cooper/dist/`. The demo opens directly in a browser.
+For a separate app, serve the ES module alongside the page or import it with a
+bundler. The module includes its own input handling, animation loop and sound
+effects. It requires only browser APIs.
+
+For the page cursor, import `mountCooperCursor` from `./cooper.js` and call
+`const cursor = mountCooperCursor({ mode: 'beside', size: 72 })` once the
+body exists. Switch with `cursor.configure({ mode: 'replace' })` and call
+`cursor.destroy()` on teardown. For a dedicated playground, provide a
+canvas and use `mountCooper`.
+
+```html
+<canvas id="pet" style="display:block;width:100%;height:420px"
+        aria-label="Guide Cooper by moving, tapping or dragging"></canvas>
+<script type="module">
+  import { mountCooper } from "./cooper.js";
+  const pet = mountCooper(document.querySelector("#pet"));
+  pet.command("meow");
+  // Call pet.destroy() when removing the host view.
+</script>
+```
+
+Give the canvas a dedicated interactive region. Its background stays transparent
+and gestures are scoped to the surface. `mountCooper` follows the system's
+reduced-motion setting and scales the backing store with device pixel ratio.
+Choose a maximum cell width with `size`, pass `coat` or `bones`, and update
+them later via `setCoat` or `setBones`. The default coat is `black`. Use `cocoa`
+for the alternate palette. A user gesture enables sound.
+
+For an existing drawing loop, import `drawCooper` and draw directly into your
+own 2D context. The function preserves the surrounding scene. Pass the elapsed
+time in seconds and the cell center and width in the context's coordinates.
+
+```js
+import { drawCooper } from "./cooper.js";
+
+function drawPet(ctx, seconds) {
+  drawCooper(ctx, {
+    x: 240, y: 160, size: 280,
+    action: "walk", direction: 1.5, time: seconds, shadow: true
+  });
+}
+```
+
+| Direction | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Facing | Down | Down right | Right | Up right | Up | Up left | Left | Down left |
+
+Fractional directions interpolate between presets. The `actions` export
+records duration, loop mode and Inspector sample count. One-shot clips hold
+their final pose in the drawing API. The interactive player returns to idle
+or sleep. To direct a custom transition, use `samplePose` for each action,
+call `blendPose` with a fraction from zero to one and pass the result as
+`pose` to `drawCooper`. The pose is serializable.
+
+## Implementation
+
+| Concern | Source |
+| --- | --- |
+| React components | [Public exports](../../packages/cooper/src/index.ts), [Cooper and CooperAnimation](../../packages/cooper/src/Cooper.tsx), [package builder](../../scripts/cooper/pack.mjs) |
+| App cursor | [Pointer tracking and drawing](../../packages/cooper/src/cursor.ts), [React context](../../packages/cooper/src/useCooper.ts), [demo](../../src/cooper/CursorDemo.tsx) |
+| Browser API | [Module entry](../../packages/cooper/src/browser.ts), [standalone build](../../scripts/cooper/module.mjs), [offline build](../../scripts/cooper/bundle.mjs) |
+| Motion and transitions | [Action sampling](../../packages/cooper/src/canvas/motion.ts), [player](../../packages/cooper/src/play.ts) |
+| Skeleton, camera and coat presets | [Kinematics](../../packages/cooper/src/canvas/rig.ts) |
+| Ellipsoid projection, blending and visibility | [Surface](../../packages/cooper/src/canvas/surface.ts), [Marching Squares](../../packages/cooper/src/canvas/contours.ts) |
+| Face, bones, shadows and accents | [Detail drawing](../../packages/cooper/src/canvas/ink.ts), [Canvas renderer](../../packages/cooper/src/canvas/draw.ts) |
+| Interaction and scenery | [Gestures](../../packages/cooper/src/gestures.ts), [sound](../../packages/cooper/src/audio.ts), [rug and yarn](../../packages/cooper/src/canvas/stage.ts) |
+| Demo and shared controls | [Cooper components](../../src/cooper), [Cooper CSS](../../src/cooper/cooper.css), [shared standard](../global-standards/demo-ui.md) |
+| Optional PNG output | [Downloads](../../src/cooper/download.ts) |
+
+The camera looks down 22 degrees. The local axes are X across, Y up and Z
+forward. The solver computes 35 joints, including the ears, four two-bone
+limbs, toes and a ten-point tail. The drawing pass projects the ellipsoids,
+merges their distance fields, traces the outline and tests overlap depth
+before adding creases and facial features. The page, module and offline
+build require no image assets, skeleton files, Blender or Python.
+
+Press **B** or select **Show bones**. In Inspector, choose Walk and Right,
+then step through the thumbnails to see the knee and toe positions. PNGs
+are generated only when a strip download is requested. Each ZIP contains
+a manifest and clean transparent strips with the selected coat. The full
+set has 128 strips and 3,568 samples. Each row fits within 8,192 pixels.
+
+The [Blender export scripts](../../scripts/cooper/render.py) and
+[terminal viewer](../../scripts/cooper/view.py) are separate offline tools.
+The React package and web demo use only the Canvas renderer.
+
+## Verification
+
+Run `npm run build`, then use these Chrome checks.
+
+- `npm run check:cooper-package` installs the [packed archive](../../scripts/cooper/check-package.mjs)
+  in an isolated React consumer and checks types, imports, server rendering
+  and browser behavior.
+- `npm run check:cooper` exercises the [web module](../../scripts/cooper/check-canvas.mjs)
+  across every sample, validates joint coordinates and checks high-DPI mount
+  and cleanup. It writes `cooper-canvas.png` and `cooper-canvas-rig.png` to
+  the local output directory.
+- `npm run smoke:cooper` checks [interactions and downloads](../../scripts/cooper/smoke.mjs)
+  on the hosted build and the standalone file.
+- `npm run smoke:demo-ui` checks the shared control and dialog contracts.

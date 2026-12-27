@@ -319,16 +319,17 @@ async function verifyCatalogPreviews(browser) {
   const page = await browser.newPage();
   const screenshots = join(tmpdir(), 'design-home-previews');
   const pullgroundCard = '.design-catalog-card[href="/pullground"]';
+  const cooperCard = '.design-catalog-card[href="/cooper"]';
   const appOrigin = new URL(url).origin;
   const errors = [];
-  let failPullgroundVideo = false;
+  let failVideos = false;
   await mkdir(screenshots, { recursive: true });
   try {
     page.on('pageerror', error => errors.push(error.message));
     await page.setRequestInterception(true);
     page.on('request', request => {
       const requestUrl = new URL(request.url());
-      if (failPullgroundVideo && requestUrl.pathname === '/previews/pullground.mp4') void request.abort();
+      if (failVideos && ['/previews/pullground.mp4', '/previews/cooper.mp4'].includes(requestUrl.pathname)) void request.abort();
       else if (requestUrl.origin === appOrigin || requestUrl.protocol === 'data:') void request.continue();
       else void request.abort();
     });
@@ -336,8 +337,8 @@ async function verifyCatalogPreviews(browser) {
     for (const [width, height] of [[1440, 900], [900, 900], [390, 844], [320, 568]]) {
       await page.setViewport({ width, height });
       await page.goto(url, { waitUntil: 'domcontentloaded' });
-      await page.waitForSelector(`${pullgroundCard} video`);
-      const valid = await page.$$eval('.design-catalog-card', cards => cards.length === 2 && cards.every(card => {
+      await page.waitForSelector(`${cooperCard} video`);
+      const valid = await page.$$eval('.design-catalog-card', cards => cards.length === 3 && cards.every(card => {
         const video = card.querySelector('video');
         const frame = card.querySelector('.design-catalog-preview').getBoundingClientRect();
         return card.getAttribute('aria-label') && video?.muted && video.loop && video.playsInline
@@ -359,6 +360,8 @@ async function verifyCatalogPreviews(browser) {
       if (width <= 390) {
         await page.$eval(pullgroundCard, card => card.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: join(screenshots, `pullground-card-${width}.png`) });
+        await page.$eval(cooperCard, card => card.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: join(screenshots, `cooper-card-${width}.png`) });
       }
     }
     await page.setViewport({ width: 1440, height: 900 });
@@ -373,9 +376,9 @@ async function verifyCatalogPreviews(browser) {
     await page.$eval('.design-home', home => { home.scrollTop = home.scrollHeight; });
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
     await page.waitForFunction(() => document.querySelector('.design-catalog-card[href="/qr"] video').paused
-      && !document.querySelector('.design-catalog-card[href="/pullground"] video').paused);
+      && !document.querySelector('.design-catalog-card[href="/cooper"] video').paused);
 
-    failPullgroundVideo = true;
+    failVideos = true;
     await page.setCacheEnabled(false);
     await page.setViewport({ width: 1440, height: 900 });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -384,8 +387,14 @@ async function verifyCatalogPreviews(browser) {
     await page.focus(pullgroundCard);
     await page.keyboard.press('Enter');
     await page.waitForSelector('.pullground-demo-page');
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${cooperCard} img.design-catalog-video`);
+    await page.waitForFunction(selector => document.querySelector(`${selector} img`).naturalWidth > 0, {}, cooperCard);
+    await page.focus(cooperCard);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.cooper-play[data-clip]');
     assertLayout(errors.length === 0, `Catalog preview runtime errors: ${errors.join('; ')}`);
-    console.log(`Catalog previews passed: responsive framing, playback, reduced motion, offscreen pause, poster fallback, and Pullground navigation. Screenshots: ${screenshots}`);
+    console.log(`Catalog previews passed: responsive framing, playback, reduced motion, offscreen pause, poster fallback, and navigation to Pullground and Cooper. Screenshots: ${screenshots}`);
   } finally {
     await page.close();
   }

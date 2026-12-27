@@ -31,7 +31,8 @@ Alpha variants of these bases provide grid lines, glass surfaces, focus rings,
 and shadows. The Spring route background may consume the matching values from
 the shared seasonal runtime preset.
 
-The recorded Pullground preview preserves its Classic game palette and
-Spring stage background from the [product color mappings](../pullground/color-mappings.md).
-The home page applies no color filter to recorded media; its preview frame and
-focus treatment retain the platform roles above.
+The recorded Pullground preview preserves its [Classic game palette and
+Spring stage](../pullground/color-mappings.md). Cooper's preview uses the
+[black coat, blue checks and cream mat](../cooper/color-mappings.md).
+Recordings retain their product colors. Preview frames and focus indicators
+use the platform roles above.

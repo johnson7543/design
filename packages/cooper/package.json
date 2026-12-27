@@ -1,0 +1,53 @@
+{
+  "name": "@johnson7543/cooper",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A Canvas cat for React with an app-wide mouse cursor, an interactive playground and a standalone animation player.",
+  "license": "MIT",
+  "author": "Johnson YuKai Wang",
+  "keywords": [
+    "react",
+    "canvas",
+    "cat",
+    "animation",
+    "cursor"
+  ],
+  "homepage": "https://design.johnson7543.com/cooper",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnson7543/design.git",
+    "directory": "packages/cooper"
+  },
+  "bugs": {
+    "url": "https://github.com/johnson7543/design/issues"
+  },
+  "main": "./dist/cooper.cjs",
+  "module": "./dist/cooper.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/cooper.js",
+      "require": "./dist/cooper.cjs"
+    },
+    "./style.css": {
+      "types": "./dist/style.d.ts",
+      "default": "./dist/cooper.css"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "./dist/cooper.css"
+  ],
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
