@@ -67,7 +67,11 @@ export default function CooperPage() {
   </div>;
   const View = inspect ? Inspector : Playground;
   return (
-    <main className="app-root cooper" style={springThemeStyle} data-view={view} data-stage-tone={view === 'Dark' ? 'night' : undefined}>
+    <main className="app-root cooper" style={springThemeStyle} data-view={view}
+      data-stage-tone={view === 'Dark' ? 'night' : undefined}
+      onContextMenu={event => {
+        if (!exporting && (event.button === 2 || event.ctrlKey)) event.preventDefault();
+      }}>
       <DemoHeader title="Cooper" githubLabel="Cooper" actions={<>
         <button type="button" className={`drawer-icon-btn${bones ? ' active' : ''}`}
           title={`${bones ? 'Hide' : 'Show'} bones (B)`} aria-label="Show bones" aria-pressed={bones}

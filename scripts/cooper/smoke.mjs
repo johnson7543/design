@@ -33,6 +33,8 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.evaluateOnNewDocument(() => {
     window.sounds = [];
+    window.contextMenus = [];
+    window.addEventListener('contextmenu', event => window.contextMenus.push(event.defaultPrevented));
     const original = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       if (this.canvas.closest('.cooper')) throw new Error('Cooper cannot use bitmap playback');
@@ -54,6 +56,7 @@ try {
     HTMLAnchorElement.prototype.click = function () { window.download = blobs.get(this.href); };
   });
   const click = label => page.click(`button[aria-label="${label}"]`);
+  const menuResults = () => page.evaluate(() => window.contextMenus.splice(0));
   const image = selector => page.$eval(selector, node => node.toDataURL());
   const frame = () => page.$eval('.cooper-preview', node => +node.dataset.frame);
   const waitForClip = name => page.waitForSelector(`canvas.cooper-play[data-clip="${name}"]`, { timeout: 4000 });
@@ -118,6 +121,7 @@ try {
     await page.mouse.click(1230, 510, { button });
     await waitForClip(clip);
   }
+  assert.deepEqual(await menuResults(), [true], 'Right-click opened the menu in Playground');
   await page.keyboard.down('Control');
   await page.mouse.click(1140, 480);
   await page.keyboard.up('Control');
@@ -226,7 +230,9 @@ try {
     }, { timeout: 3500 }, side);
   }
   async function cursorGestures() {
-    await page.mouse.move(495, 312);
+    await page.mouse.click(495, 312, { button: 'right' });
+    await cursorClip('pawRight');
+    assert.deepEqual(await menuResults(), [true], 'Right-click opened the menu in Cursor');
     await page.mouse.down();
     await cursorClip('pawLeft');
     await page.mouse.move(575, 365, { steps: 5 });
@@ -278,6 +284,8 @@ try {
   await page.waitForSelector('.cooper-cursor:not([hidden])');
   await click('Export Cooper');
   assert.equal(await page.$('.cooper-cursor'), null);
+  await page.click('.share-code-view', { button: 'right' });
+  assert.deepEqual(await menuResults(), [false], 'Export code should retain its native menu');
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
     /<CooperProvider mode="beside" size=\{148\} coat="cocoa" bones>/);
   await page.click('[data-share-mode="javascript"]');

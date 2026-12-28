@@ -97,7 +97,10 @@ Stay tucked between turns. Reverse mid-roll to unwind from the current pose.
 A gentle shake triggers a purr and a hard shake ends in a sideways fall.
 Volume keys delivered by the browser trigger a meow. The provider is silent
 by default. The demo shares its sound control with Playground.
-Preserve native text editing, custom cursors, dragging, menus and scrolling.
+The provider preserves native text editing, custom cursors, dragging, menus
+and scrolling. The Cooper demo suppresses the browser menu on right-click
+or Ctrl-click so the right paw can swat uninterrupted. Keep the menu
+available in Export for copying code.
 Keep touch, pen, forced colors and reduced motion on the system pointer.
 An explicit `data-cooper-cursor="native"` also preserves the host pointer.
 Hide the overlay on Tab, blur and document exit. Disable it
