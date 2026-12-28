@@ -1,6 +1,8 @@
 import { drawCooper } from './canvas/draw.js';
+import { span as cellSpan } from './canvas/contours.js';
 import { ellipse, fill, gold, ink, paper } from './canvas/ink.js';
-import { actions, blendPose, clamp, mix, mixAngle, samplePose, smooth, type Action, type PetPose } from './canvas/motion.js';
+import { actions, blendPose, clamp, heldStretchTime, mix, mixAngle, pawContact, samplePose, smooth,
+  startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import type { Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
 import { distance, pawFor, rest, ShakeDetector, wheelAmount, WheelRoll, type Point } from './gestures.js';
@@ -66,7 +68,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let press: Point | undefined, holding = false, nativeDrag = false;
   let nap: Point | undefined, fastWake = false;
   let raf = 0, previous = 0, lastMove = 0, lastPaint = 0;
-  let heading = 0, angle = 0, running = false, clickable = false;
+  let heading = 0, angle = 0, speed = 0, running = false, clickable = false;
   let clip: Action = 'idle', elapsed = 0, transition = 0, hit = false;
   let pose: PetPose | undefined, from: PetPose | undefined;
   const resting = () => clip === 'sleep' || clip === 'lieDown';
@@ -95,7 +97,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     hit = false;
     transition = 0;
     from = pose;
-    elapsed = clip === 'sit' && action === 'lieDown' ? actions.lieDown.duration*.4 : 0;
+    elapsed = startTime(clip, action, restart ? 0 : elapsed);
     clip = action;
     canvas.dataset.clip = clip;
   }
@@ -111,12 +113,18 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const still = (now-lastMove)/1000;
     const duration = actions[clip].duration;
     transition += dt;
-    elapsed += dt * (clip === 'roll' ? wheel.speed : fastWake ? duration/.26 : 1);
-    if (holding) {
-      elapsed = Math.min(elapsed, duration*.45);
-      return;
+    let rate = 1;
+    if (clip === 'roll') rate = wheel.speed;
+    else if (fastWake) rate = duration/.26;
+    else if (clip === 'run' && running) {
+      // A pointer can move many body lengths per second. Let the stride
+      // quicken with speed, but keep each bound readable at cursor size.
+      const pace = strideDuration('run', speed*cellSpan/size);
+      rate = clamp(Math.sqrt(pace), 1, 4.6*duration);
     }
-    if (clip.startsWith('paw') && !hit && elapsed >= duration*.46) {
+    elapsed += dt*rate;
+    if (holding) return;
+    if (clip.startsWith('paw') && !hit && elapsed >= duration*pawContact) {
       hit = true;
       options.audio?.play('paw');
     }
@@ -161,7 +169,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const gap = beside ? side*(size*.35 + pointerClearance) :
       size*(strike ? paw*.04 : -Math.sin(heading)*(holding ? .32 : .2));
     const vertical = above ? -size*(.305 + .055*Math.cos(heading)) : size*.33;
-    const margin = Math.min(size*.42, innerWidth/2);
+    const margin = Math.min(size*(clip === 'run' ? .48 : .42), innerWidth/2);
     const horizontal = clamp(gap, margin-x, innerWidth-margin-x);
     offsetX = placed ? mix(offsetX, horizontal, turn) : horizontal;
     offsetY = placed ? mix(offsetY, vertical, turn) : vertical;
@@ -169,9 +177,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const interval = clip === 'sleep' ? 80 : clip === 'idle' || clip === 'sit' ? 50 : 16;
     if (elapsed > .25 && now-lastPaint < interval) return;
     lastPaint = now;
-    const time = clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
+    const time = holding ? heldStretchTime(elapsed) : clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
     const sample = samplePose(clip, clip === 'roll' ? 0 : heading*4/Math.PI, time);
-    const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : .14);
+    const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : clip === 'run' ? .08 : .14);
     pose = from && blend < 1 ? blendPose(from, sample, blend) : sample;
     ctx.clearRect(-extent, -extent, extent*2, extent*2);
     drawCooper(ctx, { x: offsetX, y: offsetY, size, pose, shadow: true, coat: options.coat, bones: options.bones });
@@ -204,7 +212,6 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     canvas.dataset.holding = 'true';
     shake.reset();
     command('stretch');
-    elapsed = actions.stretch.duration*.45;
     options.audio?.play('yarn');
   }
 
@@ -242,7 +249,8 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (first) {
       pose = undefined;
       placed = false;
-      angle = heading = 0;
+      angle = heading = speed = 0;
+      running = false;
       shake.add({ x, y, time });
       lastMove = previous = now;
       show('idle', true);
@@ -259,7 +267,10 @@ export function mountCooperCursor(options: CursorOptions = {}) {
         offsetY = clamp(offsetY - dy, -limit, limit);
       }
       angle = Math.atan2(dx, dy);
-      running = Math.hypot(dx, dy)*1000/Math.max(8, now-lastMove) > (running ? 420 : 640);
+      const ms = Math.max(4, now-lastMove);
+      const velocity = Math.hypot(dx, dy)*1000/ms;
+      speed = ms > 130 ? velocity : mix(speed, velocity, 1-Math.exp(-ms/46));
+      running = speed > (running ? 420 : 640);
       lastMove = now;
       const gesture = shake.add(point);
       if (gesture && clip !== 'spinFall') command(gesture);

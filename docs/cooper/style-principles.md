@@ -17,16 +17,20 @@ Two hollow gold rings are the only marks on the resting face. Use curved
 lids for blinks, purrs and sleep. Show the mouth, tongue and two upper fangs
 only during a meow or a waking yawn. Keep the rings readable at cursor size.
 
-Turn continuously in the playground. Curve the raised tail out to the side
-to keep it visible beside the ears from the front. Use the same rig at all eight compass
-angles to preserve the asymmetric tail and paw movements. A cocoa coat with
-blue eyes is available as a one-click preview. Keep black as the default.
+Turn continuously in the playground. Use the same rig at all eight compass
+angles to preserve the asymmetric tail and paw movements. At rest and at
+a walk, carry the tail high with a soft hook that sweeps behind the ears
+in front view. Trail it low in a run and curl it along the floor when seated.
+A cocoa coat with blue eyes is available as a one-click preview. Keep black
+as the default.
 
-Leave a gap between the standing front paws. Spread the paws on the lift
-so the silhouette shows which paw is raised, then draw them in for the
-strike. Impact marks fan out from the landing point. The meow balloon,
-sleepy Zs, loading spinner, purr hearts and dizzy stars follow their actions.
-Keep them upright in every camera view.
+Leave a gap between the standing front paws. Dip the shoulders and keep
+three paws planted for a single swat. When leaping, gather the hind feet,
+spread both front paws on the lift and draw them in for the strike.
+Land about 40% of the way through the action, then let the shoulders rebound.
+Time the sound, yarn movement and impact marks to the landing. Keep the meow balloon, rising
+Zs, purr hearts and dizzy stars upright. Place the loading light on the
+forehead so it follows the head and fades from view as Cooper turns away.
 Leave room for the full reach of each effect, including the side angles.
 
 ## Layout and responsive behavior
@@ -67,7 +71,7 @@ inspector scrolls vertically. Only the filmstrip scrolls horizontally.
 | [React components](../../packages/cooper/src/Cooper.tsx) | The interactive canvas fills the host width and defaults to 360 px tall. Standalone animation uses a 20 by 19 cell. Both allow host sizing and preserve a transparent backdrop. Keep the Spring stage, controls and dialog in the demo. |
 | [App cursor](../../packages/cooper/src/cursor.ts) | Mount a single fixed, transparent canvas outside the app layout. In Replace mode let Cooper follow the gold point and strike it with the selected paw. Keep the point at the exact mouse coordinates and enlarge it over links and buttons. Beside mode leaves room for the native pointer. Keep Cooper in view near the viewport edges. |
 | [Playground](../../src/cooper/Playground.tsx) | Follow the pointer or touch drag in eight directions. Select the active action and switch Rest to Wake during a nap. Animate thumbnails on hover and keyboard focus. Show touch labels for coarse pointers. |
-| [Drawing](../../packages/cooper/src/canvas/draw.ts) | Compute poses from time, project at 22 degrees and draw the merged silhouette, depth-tested creases, facial features and upright effects. Scale the backing buffer with device pixel ratio. |
+| [Drawing](../../packages/cooper/src/canvas/draw.ts) | Compute poses from time, project at 22 degrees and draw the merged silhouette, depth-tested creases, facial features and action effects. Scale the backing buffer with device pixel ratio. |
 | [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both modes. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
 | [Inspector](../../src/cooper/Inspector.tsx) | Choose an action, compass direction, speed and backdrop. Show the active thumbnail, frame counter, duration and drawing mode or joint count. Bounds marks the transparent cell and bottom-center anchor. |
 | [Preview](../../src/cooper/Preview.tsx) | Recompute each thumbnail and main preview with the same drawing function. The filmstrip represents fixed samples of a continuous animation. |
@@ -80,13 +84,17 @@ and keep the overlay out of focus order, hit testing and the accessibility
 tree. Default to `replace`. Switching to `beside` restores the native
 pointer and clears the gold point immediately, including under a stationary
 mouse. Keep the current animation and size while switching modes.
-Movement controls the walk or run. Left, right and middle clicks swat with
-the corresponding paws. Hold a stretch during primary-button drags over
-five pixels and browser drag-and-drop. Release on pointer up, drop or drag end.
+Smooth the pointer speed and keep the stride in phase when switching between
+walking and running. Quicken the run as the pointer travels more body lengths
+per second, up to 4.6 strides per second. Keep the Inspector at 0.44 seconds
+per stride at 1×. Left, right and middle clicks swat with the corresponding
+paws. Hold a stretch during primary-button drags over five pixels and browser
+drag-and-drop. Keep the front paws extended while the head and tail move.
+Release on pointer up, drop or drag end.
 Scroll down or right to roll forward, up or left to roll backward.
 Face the viewer and tuck the chin, paws and tail for a head-over-heels turn.
-Reverse mid-roll to unwind from the current pose. A gentle shake triggers
-a purr and a hard shake ends in a sideways fall.
+Stay tucked between turns. Reverse mid-roll to unwind from the current pose.
+A gentle shake triggers a purr and a hard shake ends in a sideways fall.
 Volume keys delivered by the browser trigger a meow. The provider is silent
 by default. The demo shares its sound control with Playground.
 Preserve native text editing, custom cursors, dragging, menus and scrolling.
@@ -99,8 +107,13 @@ The following interaction table applies to the dedicated playground.
 
 Use a clamped time step of at most 50 ms. Turn along the shortest arc and
 blend motion targets before solving the knees and elbows. Keep the tail above
-the floor and anchor the paws during stance. Render the face on the skull
-surface so the far eye disappears as Cooper turns away.
+the floor. Match the stride to distance travelled. Use a four-beat walk with
+at least two paws planted. In a run, push off with the left then right hind
+paw. Lengthen the spine in flight and land on the right then left forepaw.
+Gather all four paws under the belly in a second, tucked flight. Lift the
+head on the long reach and let the tail follow the hips with a delay.
+Render the face on the skull surface so the far eye disappears as Cooper
+turns away.
 
 Each gesture has a button in the action panel. Stretch is also available
 independently of the ball. The playground handles input within the page.
@@ -122,7 +135,8 @@ independently of the ball. The playground handles input within the page.
 In the playground and on the live cursor Cooper faces forward after half a second, sits after one
 second, starts lying down at 2.2 seconds and sleeps at the end of that action.
 Ignore cursor jitter under five pixels during a nap. A large move shortens
-the wake animation. Escape returns to idle.
+the wake animation. During a full wake, yawn, stretch and shake the head
+before standing still. Escape returns to idle.
 The speaker button and M mute or restore in-page sound. Unlock sound on
 user interaction and remember volume locally where storage is available.
 

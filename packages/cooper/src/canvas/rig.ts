@@ -95,34 +95,37 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   });
 
   const tail: Point[] = [];
-  let knot = world(add(p.pelvis, [0,-.12,-.42]));
-  const { phase, lift, ground, nest, curl } = p.tail;
-  // Curve around the haunch before raising the tip. The sweep is widest
-  // when Cooper faces the pointer so the tail stays clear of the ears.
-  const sweep = smooth(lift, 0, .55)*(.15 + .7*Math.max(0, cos(p.root.yaw))**4);
+  const { phase, lift, ground, nest, curl, trail = 0 } = p.tail;
+  // The root follows the hips. Unhook the tip at a run and send the
+  // wave down the chain without changing segment lengths mid-stride.
+  const root = .29 + trail*.095*cos(phase-.44);
+  let knot = world(add(p.pelvis, [0,-.12,-root]));
+  const raisedTail = smooth(lift, .48, .85)*(1-trail);
+  const segment = (spec.tailLength + .29*trail)/(spec.tailN-1);
+  const flick = trail*.44*sin(phase-.63);
   for (let i=0; i<spec.tailN; i++) {
     const f = i/(spec.tailN-1);
     const radius = mix(spec.tailRoot, spec.tailTip, f);
     knot[1] = Math.max(radius, knot[1]);
     tail.push(project(knot));
-    const wag = sin(phase - f*2.37);
-    const angle = lift + 1.03*sin(f*Math.PI*.89) + .14*sin(phase - f*3)
-      - 3.25*sweep*(1 - smooth(f, .42, .8));
-    const az = 1.05 + curl*f + .16*wag;
-    const dip = -.88 + 1.41*f - .32*nest*f;
-    const side = -sweep*(1 - .94*smooth(f, .6, 1)) + (.23 - .19*sweep)*wag;
+    const wag = sin(phase - f*2.7 + trail*.73);
+    const angle = lift + raisedTail*(1.12*f + .13*sin(phase*2 - 3*f))
+      + (.05 + .1*f)*wag + flick*(f-.5);
+    const side = (.19+.22*f)*(1-.28*trail)*wag;
     const arc = sqrt(1-side*side);
     const raised: Vec = [side, arc*sin(angle), -arc*cos(angle)];
+    const az = .42 + .31*nest + curl*f + (.32-.28*nest)*wag;
+    const dip = -.69 + .59*f + (1.28 + .55*sin(phase*2-2.7*f))*f**3 - .92*nest*f;
     const resting: Vec = [sin(az)*cos(dip), sin(dip), -cos(az)*cos(dip)];
     let tangent = between(raised, resting, ground);
     if (p.tuck) {
       // Wrap the tail around the rounded back during a somersault.
-      const wrap = 2.52 - 3.6*f;
-      tangent = between(tangent, [.09*wag, sin(wrap), cos(wrap)], p.tuck);
+      const wrap = 2.1 - 3.6*f;
+      tangent = between(tangent, [.24*wag, sin(wrap), cos(wrap)], p.tuck);
     }
     tangent = rotate(tangent);
-    if (knot[1] <= radius + .05) tangent[1] = Math.max(tangent[1], 0);
-    knot = add(knot, scale(unit(tangent), spec.tailLength/(spec.tailN-1)));
+    if (tangent[1] < 0) tangent[1] *= smooth(knot[1], radius, radius+.15);
+    knot = add(knot, scale(unit(tangent), segment));
   }
   return { ...p.eyes, action: p.action, t: p.t, yaw: p.root.yaw, mouth: p.mouth,
     rest: p.rest, sit: p.sit, breath: p.breath, face, head, headAxes: headAxes.map(project),

@@ -17,7 +17,8 @@ and [styles](../../src/cooper/cooper.css) assign colors from the
 | Eyes | `#fbbf24`, `#000000` | Gold rings, curved lids and spirals on the black coat, black pupils on both coats |
 | [Cursor point](../../packages/cooper/src/cursor.ts) | `#fbbf24`, `#000000`, `#fffcfa` | Replace mode uses a gold center with a black ring and paper rim. Beside mode preserves the system pointer. The [cursor preview](../../src/cooper/CursorDemo.tsx) shows the same point or a black arrow with a paper rim. |
 | Meow and yawn | `#8c2016`, `#f3aa96`, `#fffaf3` | Open mouth, tongue and fangs |
-| Action accents | `#000000`, `#fffcfa`, `#64585c`, `#3f352b`, `#908176`, `#fbbf24` | Lettering, balloon, impact ticks, sleepy Zs, loading, purr hearts, vibration and stars |
+| Loading light | `#fbbf24`, `#fffcfa` | Gold dot with a fading paper trail on the forehead |
+| Action accents | `#000000`, `#fffcfa`, `#64585c`, `#3f352b`, `#fbbf24` | Lettering, balloon, impact ticks, sleepy Zs, purr hearts, vibration and stars |
 | Spring stage | `TREE_THEME_PRESETS.spring.skyTop`, `skyBottom` | Same radial gradient at 50% 30% as Pullground Classic, used for Playground, Cursor and the catalog recording |
 | Optional `drawCooperRug` artwork | `#fffcfa`, `#f6f1e7`, `#fff9f1`, `#c6ae8d`, `#e8ddcf`, `#dacebc`, `#a9cdd9`, `#fffaf3`, `#e8a800`, `#eed883`, `#759db0` | Standalone mat and embroidery available to package consumers |
 | Yarn | `#f3aa96`, `#ea6157`, `#bd3528`, `#8c2016`, `#f0ccbd`, `#c07a3a` | Ball and loose thread |

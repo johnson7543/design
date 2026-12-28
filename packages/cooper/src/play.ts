@@ -1,6 +1,8 @@
 import { bindGestures, distance, rest, WheelRoll, type Point } from './gestures.js';
 import { CooperAudio } from './audio.js';
-import { actions, blendPose, clamp, mixAngle, samplePose, smooth, type Action, type PetPose } from './canvas/motion.js';
+import { actions, blendPose, clamp, heldStretchTime, mixAngle, pawContact, samplePose, smooth,
+  startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
+import { span as cellSpan } from './canvas/contours.js';
 import { black, type Coat } from './canvas/rig.js';
 import { drawCooper } from './canvas/draw.js';
 import { yarn } from './canvas/stage.js';
@@ -64,7 +66,6 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     if (!restart && next === clip && dir === facing) return;
     dirty = true;
     const changed = clip !== next || restart;
-    const seated = clip === 'sit' && next === 'lieDown';
     if (changed) {
       sourcePose = previousPose;
       blend = reduced || restart && next === clip ? 1 : 0;
@@ -72,11 +73,10 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       if (next === 'purr360' || next === 'roll') sound(next);
       if (next === 'meow') sound(audio.level < 40 ? 'soft' : 'meow');
       hit = false;
-      elapsed = 0;
+      elapsed = startTime(clip, next, restart ? 0 : elapsed);
     }
     clip = next;
     dir = facing;
-    if (seated) elapsed = span()*.4;
   }
 
   function reset() {
@@ -158,7 +158,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     const length = Math.hypot(dx, dy);
     const facing = length > 3 ? direction(dx, dy) : dir;
     const run = !demoWalk && length > size*(clip === 'run' ? .44 : .65);
-    const step = Math.min(length, dt*size*(run ? 2.35 : .77));
+    const step = Math.min(length, dt*size*(run ? 1.96 : .57));
     if (length <= Math.max(step, 3) || (reduced && !demoWalk)) {
       dirty = true;
       Object.assign(pet, target);
@@ -168,7 +168,12 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     } else {
       pet.x += dx*step/length;
       pet.y += dy*step/length;
-      if (clip !== 'loading') show(run ? 'run' : 'walk', facing);
+      if (clip !== 'loading') {
+        const gait = run ? 'run' : 'walk';
+        show(gait, facing);
+        // Drive the gait by distance travelled, even across changes in stride length.
+        elapsed += strideDuration(gait, step*cellSpan/size);
+      }
     }
   }
 
@@ -215,10 +220,11 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
 
   function animate(dt: number, now: number) {
     const hurry = clip === 'wake' && target && distance(pet, target) > size*.35;
-    elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : 1);
+    if (!target || (clip !== 'walk' && clip !== 'run')) {
+      elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : 1);
+    }
     if (grabbing || demoDrag) {
       pull(dt);
-      if (grabbing) elapsed = Math.min(elapsed, span()*.47);
     } else if (free.has(clip) || clip === 'loading') {
       if (clip === 'loading' && elapsed >= 4) show('idle', dir);
       if (target) follow(dt);
@@ -229,7 +235,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
         else if (still >= rest.face) show('idle', 0);
       }
     } else if (clip !== 'sleep') {
-      if (clip.startsWith('paw') && !hit && elapsed >= span()*.46) pawHit();
+      if (clip.startsWith('paw') && !hit && elapsed >= span()*pawContact) pawHit();
       if (elapsed >= span()) {
         if (clip === 'roll' && wheel.continuing(now)) {
           elapsed %= span();
@@ -248,11 +254,13 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     if (!width || !height) return;
     dirty = false;
     const { duration, loop } = actions[clip];
-    const time = reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
+    const time = grabbing ? heldStretchTime(reduced ? 0 : elapsed)
+      : reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
     heading = reduced || clip === 'roll' ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
     const facing = (Math.round(heading)%8+8)%8;
     const sample = samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
-    blend = Math.min(1, blend + dt/(clip.startsWith('paw') || clip === 'roll' ? .07 : .16));
+    const blendTime = clip.startsWith('paw') || clip === 'roll' ? .07 : clip === 'run' ? .09 : .16;
+    blend = Math.min(1, blend + dt/blendTime);
     previousPose = sourcePose && blend < 1 ? blendPose(sourcePose, sample, smooth(blend, 0, 1)) : sample;
     ctx.clearRect(0,0,width,height);
     drawCooper(ctx, { x: pet.x, y: pet.y, size, pose: previousPose, bones, coat, shadow: true });

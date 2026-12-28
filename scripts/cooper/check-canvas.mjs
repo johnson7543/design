@@ -51,6 +51,38 @@ try {
         if (signatures.size < spec.frames*.6) failures.push({ action, direction, unique: signatures.size });
       }
     }
+    const poseAt = (action, fraction) => solve(samplePose(action, 0, actions[action].duration*fraction), 0);
+    const airborne = leg => leg.step > .01;
+    const cycle = action => Array.from({ length: 80 }, (_, i) => poseAt(action, i/80));
+    const walk = cycle('walk'), run = cycle('run');
+    if (walk.some(frame => frame.legs.filter(airborne).length > 2) ||
+        walk[0].legs.some((_, i) => !walk.some(frame => airborne(frame.legs[i])))) {
+      throw Error('Walk needs alternating footfalls and at least two supporting paws');
+    }
+    if (cycle('sit').some(frame => frame.legs.some(airborne))) throw Error('Seated paws must stay grounded');
+    // Check both suspended poses. A single hop can pass a generic airborne check.
+    const spread = values => Math.max(...values) - Math.min(...values);
+    const flights = run.filter(frame => frame.legs.every(airborne));
+    const spans = flights.map(frame => spread(frame.legs.map(leg => leg.foot.depth)));
+    if (!spans.some(span => span > 2.5) || !spans.some(span => span < .6) ||
+        spread(run.map(frame => frame.body[2].depth - frame.body[0].depth)) < .4) {
+      throw Error('Run must extend in flight and gather all four paws before landing');
+    }
+    const landings = run.flatMap((frame, i) => {
+      const previous = run[(i+run.length-1)%run.length];
+      return frame.legs.flatMap((leg, j) => previous.legs[j].step > 1e-6 && leg.step <= 1e-6 ? [j] : []);
+    });
+    if (landings.join() !== '1,3,2,0') {
+      throw Error('Expected left hind, right hind, right front, left front footfalls');
+    }
+    for (const [action, paws] of [['pawLeft', [0]], ['pawRight', [2]], ['pawBoth', [0, 1, 2, 3]]]) {
+      const lift = poseAt(action, .24), strike = poseAt(action, .43);
+      for (let i = 0; i < lift.legs.length; i++) {
+        if (airborne(lift.legs[i]) !== paws.includes(i) || airborne(strike.legs[i])) {
+          throw Error(action + ' lift or landing is out of time');
+        }
+      }
+    }
     // Face the camera. The head should pass below the hips and back up along
     // the center line, with the shoulders rotating about the left/right axis.
     const rolls = [.35, .5, .65].map(t => samplePose('roll', 0, t*actions.roll.duration));
@@ -59,6 +91,9 @@ try {
         Math.abs(inverted.head.x - inverted.body[0].x) > .01 ||
         down.head.y <= down.body[0].y || up.head.y >= up.body[0].y ||
         inverted.head.y <= inverted.body[0].y) throw Error('Roll must be a forward somersault');
+    const first = poseAt('roll', 0), last = poseAt('roll', 1);
+    if (first.rest < .5 || Math.abs(first.head.y-last.head.y) > .001 ||
+        Math.abs(first.head.depth-last.head.depth) > .001) throw Error('Repeated rolls must stay tucked across the seam');
     const a = samplePose('walk',7.9,.12), b = samplePose('run',.1,.18);
     const blend = blendPose(a,b,.5);
     if (Math.abs(Math.sin(blend.root.yaw)) > .01) throw Error('Turn crossed the long arc');
@@ -149,6 +184,11 @@ try {
     if (!overlay.dataset.holding) throw Error('Native drag did not keep the paws extended');
     observe(new DragEvent('drop', mouse), 'idle');
     if (overlay.dataset.holding) throw Error('Cooper is still holding after drop');
+    cursor.command('sit');
+    await frame();
+    cursor.command('lieDown');
+    for (let i=0; i<8 && mirrored.action !== 'lieDown'; i++) await frame();
+    if (mirrored.action !== 'lieDown' || mirrored.t < .39) throw Error('A seated cat should lie down without standing first');
     document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
     document.body.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', clientX: 636, clientY: 476 }));
     if (!overlay.hidden || mirrored !== null || document.querySelector('[data-cooper-cursor-active]')) throw Error('Touch kept a mouse cursor');

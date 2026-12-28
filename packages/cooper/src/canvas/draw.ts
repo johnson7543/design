@@ -1,4 +1,4 @@
-import { samplePose, smooth, tau, type Action, type PetPose } from './motion.js';
+import { pawContact, samplePose, smooth, tau, type Action, type PetPose } from './motion.js';
 import { black, solve, type Coat, type Pose } from './rig.js';
 import { origin, span } from './contours.js';
 import { bones, paintCat, ellipse, fill, gold, ink, line, paper, stroke, type Pen } from './ink.js';
@@ -16,7 +16,7 @@ function meow(ctx: Pen, p: Pose) {
   const amount = smooth(p.t, .02, .17) - smooth(p.t, .74, .95);
   if (amount < .02) return;
   ctx.save();
-  ctx.translate(.77*p.head.x, -3.99 + .058*cos(p.t*tau*2) + .32*(1-amount));
+  ctx.translate(1.28*p.head.x, -4.03 + .058*cos(p.t*tau*2) + .32*(1-amount));
   const scale = amount*(1+.042*sin(p.t*tau*2.6));
   ctx.scale(scale, scale);
   ctx.rotate(-.063);
@@ -39,10 +39,11 @@ function accents(ctx: Pen, p: Pose) {
     const amount = action === 'sleep' ? 1 : action === 'wake' ? 1-smooth(t, .02, .25) : smooth(t, .8, .99);
     if (amount < .05) return;
     for (let i = 0; i < 3; i++) {
-      const f = tau*t-i*.76;
-      const w = (.208 + .071*i)*amount*(1+.11*cos(f));
+      const wave = (t + .66 - i/3) % 1;
+      const w = (.21 + .17*wave)*amount;
       ctx.save();
-      ctx.translate(head.x + .93 + .22*i + .083*sin(f), head.y-.7-.42*i-.1*cos(f));
+      ctx.globalAlpha *= smooth(wave, 0, .14) - smooth(wave, .72, 1);
+      ctx.translate(head.x + .86 + .63*wave + .08*sin(tau*wave), head.y-.54-1.47*wave);
       ctx.rotate(-.19);
       ctx.scale(w, w);
       mark(ctx, new Path2D('M-.5 -.5 H.5 L-.5 .5 H.5'), [ink, '#3f352b', '#64585c'][i], .236);
@@ -50,18 +51,27 @@ function accents(ctx: Pen, p: Pose) {
     }
   }
   if (action === 'loading') {
+    // Pin the light to the forehead so it follows each nod and head tilt.
     for (let i=0; i<10; i++) {
       const a = tau*i/10 - t*tau*3;
-      const path = line([.235, .403].map(r => ({ x: head.x + r*sin(a), y: head.y-1.69+r*cos(a) })));
-      mark(ctx, path, i ? i < 6 ? ink : '#908176' : gold, .078);
+      const point = p.face(.223*sin(a), .4 + .15*cos(a), .595 - .11*cos(a));
+      const visible = smooth(point.depth-head.depth, .08, .32);
+      if (!visible) continue;
+      ctx.save();
+      ctx.globalAlpha *= visible*(1 - .075*i);
+      fill(ctx, ellipse(point.x, point.y, .073 - .003*i), i ? paper : gold);
+      ctx.restore();
     }
   }
   if (action === 'purr360') {
+    ctx.save();
+    ctx.globalAlpha *= p.happy;
     for (let i=0; i<3; i++) {
       const wave = (t*2 + .31*i) % 1;
       const r = Math.sqrt(sin(PI*wave))*.145;
       if (r < .013) continue;
       ctx.save();
+      ctx.globalAlpha *= 1-smooth(wave,.7,1);
       ctx.translate([-1.32, 1.32, 1.09][i] + .13*sin(tau*wave), -2.38-wave*1.47);
       ctx.scale(r, r);
       const heart = new Path2D('M0 1 C-2 -.48 -.59 -1.53 0 -.55 C.6 -1.54 2 -.48 0 1');
@@ -76,6 +86,7 @@ function accents(ctx: Pen, p: Pose) {
       wave.quadraticCurveTo(x+side*.21, -1.3, x, -.82);
       mark(ctx, wave, '#64585c', .037);
     }
+    ctx.restore();
   }
   if (action === 'spinFall') {
     const amount = smooth(t, .39, .57) - smooth(t, .81, .94);
@@ -96,12 +107,13 @@ function accents(ctx: Pen, p: Pose) {
 }
 
 function impact(ctx: Pen, p: Pose) {
-  const strength = smooth(p.t, .418, .5) - smooth(p.t, .56, .81);
+  const age = p.t - pawContact;
+  const strength = smooth(age, -.03, .012) - smooth(age, .1, .285);
   if (strength < .04) return;
   const [left, , right] = p.legs, both = p.action === 'pawBoth';
   const origin = both ? { x: (left.foot.x+right.foot.x)/2, y: left.foot.y } :
     (p.action === 'pawLeft' ? left : right).foot;
-  const radius = (both ? .866 : .67) + (p.t-.5)*1.48;
+  const radius = (both ? .866 : .67) + age*1.48;
   const count = both ? 3 : 2;
   for (let i=-count; i<=count; i++) {
     const a = p.yaw + i*.485;
