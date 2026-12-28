@@ -44,7 +44,7 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 | --- | --- |
 | Move slowly or quickly | Walk or run in the direction of travel |
 | Left, right or middle click | Swat with the left paw, right paw or both paws. Ctrl-click also uses the right paw. |
-| Drag with the primary button | Hold on with both front paws until release, including during native drag-and-drop |
+| Drag with the primary button | Reach with both paws and face the direction of travel. Keep that heading while paused, including during native drag-and-drop. |
 | Scroll down or right, up or left | Roll head over heels, forward for down or right and backward for up or left. Reverse mid-roll to unwind. |
 | Shake gently or quickly | Purr and turn, or get dizzy and tumble |
 | Pause, then move | Sit, lie down and sleep. Tiny movements let Cooper keep sleeping. A large movement wakes Cooper quickly. |

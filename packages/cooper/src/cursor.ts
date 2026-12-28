@@ -1,9 +1,9 @@
-import { drawCooper } from './canvas/draw.js';
-import { span as cellSpan } from './canvas/contours.js';
+import { drawPose } from './canvas/draw.js';
+import { origin, span as cellSpan } from './canvas/contours.js';
 import { ellipse, fill, gold, ink, paper, stroke } from './canvas/ink.js';
 import { actions, blendPose, clamp, heldStretchTime, mix, mixAngle, pawContact, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
-import type { Coat } from './canvas/rig.js';
+import { solve, type Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
 import { distance, pawFor, rest, ShakeDetector, wheelAmount, WheelRoll, type Point } from './gestures.js';
 import styles from './cursor.css?inline';
@@ -87,7 +87,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let beside = options.mode === 'beside';
   let size = 0, extent = 0, ratio = 0, x = 0, y = 0;
   let offsetX = 0, offsetY = 0, placed = false;
-  let press: Point | undefined, holding = false, nativeDrag = false;
+  let press: Point | undefined, nativeDrag: Point | undefined, holding = false;
   let nap: Point | undefined, fastWake = false;
   let raf = 0, previous = 0, lastMove = 0, lastPaint = 0;
   let heading = 0, angle = 0, speed = 0, running = false, clickable = false;
@@ -176,34 +176,50 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
     // The hotspot moves at pointer-event speed. Limit the more expensive rig pass at rest.
     if (ratio !== window.devicePixelRatio) resize();
-    const side = x > innerWidth-extent ? -1 : 1;
-    const above = y > size*.82;
-    const moving = clip === 'walk' || clip === 'run';
+    const moving = holding || clip === 'walk' || clip === 'run';
     const facing = moving || (clip === 'idle' && now-lastMove < rest.face*1000) ? angle : 0;
     const strike = clip.startsWith('paw');
-    const turn = 1-Math.exp(-(strike ? 28 : 17)*dt);
-    heading = mixAngle(heading, holding ? -side*Math.PI/4 : facing, turn);
+    const turn = 1-Math.exp(-(strike || holding ? 28 : 17)*dt);
+    heading = mixAngle(heading, facing, turn);
 
     // The dot is anchored to the mouse. Let the body catch up behind the front
     // feet, then bring the striking paw directly over the dot on a click.
-    const paw = clip === 'pawLeft' ? -1 : clip === 'pawRight' ? 1 : 0;
-    const gap = beside ? side*(size*.35 + pointerClearance) :
-      size*(strike ? paw*.04 : -Math.sin(heading)*(holding ? .32 : .2));
-    const vertical = above ? -size*(.305 + .055*Math.cos(heading)) : size*.33;
     const margin = Math.min(size*(clip === 'run' ? .48 : .42), innerWidth/2);
-    const horizontal = clamp(gap, margin-x, innerWidth-margin-x);
-    offsetX = placed ? mix(offsetX, horizontal, turn) : horizontal;
-    offsetY = placed ? mix(offsetY, vertical, turn) : vertical;
-    placed = true;
+    if (!holding) {
+      const side = x > innerWidth-extent ? -1 : 1;
+      const paw = clip === 'pawLeft' ? -1 : clip === 'pawRight' ? 1 : 0;
+      const gap = beside ? side*(size*.35 + pointerClearance) :
+        size*(strike ? paw*.04 : -Math.sin(heading)*.2);
+      const vertical = y > size*.82 ? -size*(.305 + .055*Math.cos(heading)) : size*.33;
+      const horizontal = clamp(gap, margin-x, innerWidth-margin-x);
+      offsetX = placed ? mix(offsetX, horizontal, turn) : horizontal;
+      offsetY = placed ? mix(offsetY, vertical, turn) : vertical;
+      placed = true;
+    }
     const interval = clip === 'sleep' ? 80 : clip === 'idle' || clip === 'sit' ? 50 : 16;
     if (elapsed > .25 && now-lastPaint < interval) return;
     lastPaint = now;
     const time = holding ? heldStretchTime(elapsed) : clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
     const sample = samplePose(clip, clip === 'roll' ? 0 : heading*4/Math.PI, time);
-    const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : clip === 'run' ? .08 : .14);
+    const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : holding || clip === 'run' ? .08 : .14);
     pose = from && blend < 1 ? blendPose(from, sample, blend) : sample;
+    const rig = solve(pose);
+    if (holding) {
+      // Pivot around the extended front paws. When Cooper faces away, leave
+      // room for the grab point to clear the projected head.
+      const [left, , right] = rig.legs;
+      const scale = size/cellSpan;
+      const forward = Math.cos(rig.yaw);
+      const clearance = (beside ? pointerClearance : 0) + size*.28*Math.max(0, -forward)**4;
+      const gap = -(left.toe.x+right.toe.x)/2*scale - Math.sin(rig.yaw)*clearance;
+      const lift = -(origin + (left.toe.y+right.toe.y)/2)*scale - forward*clearance;
+      const inset = Math.min(size*.35, innerHeight/2);
+      offsetX = mix(offsetX, clamp(gap, margin-x, innerWidth-margin-x), blend);
+      offsetY = mix(offsetY, clamp(lift, inset-y, innerHeight-inset-y), blend);
+      placed = true;
+    }
     ctx.clearRect(-extent, -extent, extent*2, extent*2);
-    drawCooper(ctx, { x: offsetX, y: offsetY, size, pose, shadow: true, coat: options.coat, bones: options.bones });
+    drawPose(ctx, rig, { x: offsetX, y: offsetY, size, shadow: true, coat: options.coat, bones: options.bones });
     options.onPose?.(pose);
     if (beside) return;
     // Center the small, high-contrast point on the browser's exact hit coordinates.
@@ -224,8 +240,15 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     options.onPose?.(null);
   }
 
-  function hold() {
-    if (!target || holding) return;
+  function hold(anchor: Point) {
+    // Accumulate small movements so a slow drag can turn, but jitter at rest cannot.
+    const dx = x-anchor.x, dy = y-anchor.y;
+    if (Math.hypot(dx, dy) >= 2) {
+      angle = Math.atan2(dx, dy);
+      anchor.x = x;
+      anchor.y = y;
+    }
+    if (holding) return;
     holding = true;
     canvas.dataset.holding = 'true';
     shake.reset();
@@ -235,7 +258,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
   function release() {
     press = undefined;
-    nativeDrag = false;
+    nativeDrag = undefined;
     if (!holding) return;
     holding = false;
     delete canvas.dataset.holding;
@@ -267,17 +290,20 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (first) {
       pose = undefined;
       placed = false;
-      angle = heading = speed = 0;
+      if (!nativeDrag) angle = heading = 0;
+      speed = 0;
       running = false;
       shake.add({ x, y, time });
       lastMove = previous = now;
       show('idle', true);
       paint(now);
       canvas.hidden = false;
-    } else if (dx || dy) {
+    }
+    // A native drag can resume with a new target immediately after pointercancel.
+    if (nativeDrag) return hold(nativeDrag);
+    if (!first && (dx || dy)) {
       const point = { x, y, time };
-      if (press && distance(press, point) > 5) hold();
-      if (holding) return;
+      if (press && (holding || distance(press, point) > 5)) return hold(press);
       if (resting() && nap && distance(point, nap) < 5) return;
       if (!beside) {
         const limit = size*.47;
@@ -343,15 +369,14 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   window.addEventListener('pointercancel', hide, passive);
   // Native drag and drop cancels the pointer stream. Observe its replacement
   // events without capturing the pointer or changing which drops are allowed.
-  window.addEventListener('dragstart', () => { nativeDrag = !!target; }, passive);
+  window.addEventListener('dragstart', () => { nativeDrag = target ? press ?? { x, y } : undefined; }, passive);
   window.addEventListener('dragover', event => {
     if (!nativeDrag) return;
     track(event.target, event.clientX, event.clientY);
-    hold();
   }, passive);
   window.addEventListener('dragend', release, passive);
   window.addEventListener('drop', release, passive);
-  window.addEventListener('blur', () => { nativeDrag = false; hide(); }, { signal: events.signal });
+  window.addEventListener('blur', () => { nativeDrag = undefined; hide(); }, { signal: events.signal });
   window.addEventListener('keydown', key, { passive: true, signal: events.signal });
   document.addEventListener('visibilitychange', hide, passive);
   document.addEventListener('pointerlockchange', hide, passive);

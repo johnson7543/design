@@ -200,11 +200,49 @@ try {
     observe(new WheelEvent('wheel', { deltaY: 32, cancelable: true }), 'roll');
     for (let i=0; i<10 && mirrored.t === phase; i++) await frame();
     if (mirrored.t <= phase || mirrored.t - phase > .21) throw Error('Scroll reversal interrupted the somersault');
+    const expectHeading = async (dx, dy) => {
+      const angle = Math.atan2(dx, dy);
+      const aligned = () => mirrored?.stretch === 1 && Math.cos(mirrored.root.yaw - angle) > .998;
+      for (let i=0; i<60 && !aligned(); i++) await frame();
+      if (!aligned()) throw Error(`Drag (${dx}, ${dy}) expected yaw ${angle}, got ${mirrored?.root.yaw}`);
+      // Even with the correct yaw, placing the body on the wrong side makes the paws reach past the item.
+      if (dy === 0) {
+        const { width, height } = overlay;
+        const { data } = overlay.getContext('2d').getImageData(0, 0, width, height);
+        let offset = 0;
+        for (let i=0; i<data.length; i+=4) offset += (i/4 % width + .5 - width/2)*data[i+3];
+        if (offset*dx >= 0) throw Error('Cooper should stay behind the item on a horizontal drag');
+      }
+    };
+    for (const mode of ['beside', 'replace']) {
+      cursor.configure({ mode });
+      let clientX = 552, clientY = 220;
+      const move = (dx, dy) => {
+        clientX += dx;
+        clientY += dy;
+        observe(new PointerEvent('pointermove', { ...mouse, clientX, clientY, buttons: 1 }), 'stretch');
+      };
+      observe(new PointerEvent('pointerdown', { ...mouse, clientX, clientY, buttons: 1 }), 'pawLeft');
+      // Reverse without releasing and cross the edge where the idle cursor swaps sides.
+      for (const [dx, dy] of [[64,0], [-64,0], [0,-40], [0,40], [30,30], [-30,-30], [30,-30], [-30,30]]) {
+        move(dx, dy);
+        await expectHeading(dx, dy);
+      }
+      move(1, 0);
+      await new Promise(resolve => setTimeout(resolve, 600));
+      await expectHeading(-30, 30);
+      move(1, 0);
+      await expectHeading(2, 0);
+      observe(new PointerEvent('pointerup', { ...mouse, clientX, clientY }), 'idle');
+    }
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.
     observe(new DragEvent('dragstart', mouse), 'pawRight');
     document.body.dispatchEvent(new PointerEvent('pointercancel', mouse));
+    observe(new DragEvent('dragover', { ...mouse, clientX: 550 }), 'stretch');
+    await expectHeading(-86, 0);
     observe(new DragEvent('dragover', mouse), 'stretch');
+    await expectHeading(86, 0);
     if (!overlay.dataset.holding) throw Error('Native drag did not keep the paws extended');
     observe(new DragEvent('drop', mouse), 'idle');
     if (overlay.dataset.holding) throw Error('Cooper is still holding after drop');

@@ -159,9 +159,15 @@ export interface DrawOptions {
 
 /** Draw one pose into an existing Canvas 2D context without clearing other artwork. */
 export function drawCooper(ctx: Pen, options: DrawOptions = {}) {
-  const { action = 'idle', direction = 0, time = 0, x = ctx.canvas.width/2, y = ctx.canvas.height/2,
-    size = Math.min(ctx.canvas.width, ctx.canvas.height/aspect), shadow = false } = options;
+  const { action = 'idle', direction = 0, time = 0 } = options;
   const p = solve(options.pose ?? samplePose(action, direction, time), options.elevation);
+  drawPose(ctx, p, options);
+}
+
+// The cursor can position the solved paws and draw them with a single rig pass.
+export function drawPose(ctx: Pen, p: Pose, options: DrawOptions) {
+  const { x = ctx.canvas.width/2, y = ctx.canvas.height/2,
+    size = Math.min(ctx.canvas.width, ctx.canvas.height/aspect), shadow = false } = options;
   const matrix = ctx.getTransform();
   const pixels = size*Math.hypot(matrix.a, matrix.b);
   const scale = size / span;

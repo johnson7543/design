@@ -112,7 +112,10 @@ walking and running. Quicken the run as the pointer travels more body lengths
 per second, up to 4.6 strides per second. Keep the Playground run at 0.44 seconds
 per stride at 1×. Left, right and middle clicks swat with the corresponding
 paws. Hold a stretch during primary-button drags over five pixels and browser
-drag-and-drop. Keep the front paws extended while the head and tail move.
+drag-and-drop. In both cursor modes, face the direction of travel and turn
+around the extended front paws as the drag changes direction. Keep the last
+heading through pauses and tiny pointer movements. Near a viewport edge,
+adjust Cooper's position without changing the heading or the grab point.
 Release on pointer up, drop or drag end.
 Scroll down or right to roll forward, up or left to roll backward.
 Face the viewer and tuck the chin, paws and tail for a head-over-heels turn.
