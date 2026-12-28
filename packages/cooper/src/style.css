@@ -14,3 +14,39 @@
 }
 
 :where(.cooper-watcher) { pointer-events: none; }
+
+.cooper-yarn-balls {
+  position: absolute;
+  inset: 10px;
+  container-type: size;
+  pointer-events: none;
+}
+.cooper-yarn-balls > button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(44px, min(12cqw, 16cqh), 60px);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.cooper-yarn-balls > button:disabled { pointer-events: none; }
+.cooper-yarn-balls > button[data-dragging] { z-index: 1; }
+.cooper-yarn-balls canvas {
+  position: absolute;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cooper-yarn-balls canvas { transition: scale .12s ease-out; }
+  .cooper-yarn-balls > button:is(:hover, :focus-visible) canvas { scale: 1.07; }
+  .cooper-yarn-balls > button:active canvas { scale: .94; }
+}

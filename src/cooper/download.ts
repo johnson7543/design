@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { actions, drawCooperStrip, type Action, type Coat, type Selection } from '@johnson7543/cooper';
+import { actions, drawCooperStrip, type Action, type Selection } from '@johnson7543/cooper';
 import { directions } from './labels';
 
 function download(name: string, file: Blob) {
@@ -24,7 +24,7 @@ export async function downloadPackage() {
 }
 
 // PNGs are an optional output. The viewer and standalone module never consume them.
-export async function downloadStrips(coat: Coat, selected: Selection | undefined, signal: AbortSignal,
+export async function downloadStrips(selected: Selection | undefined, signal: AbortSignal,
   progress: (n: number) => void) {
   const rows = selected ? [selected] : (Object.keys(actions) as Action[]).flatMap(clip =>
     directions.map((_,dir) => ({ clip, dir })));
@@ -34,7 +34,7 @@ export async function downloadStrips(coat: Coat, selected: Selection | undefined
   for (const { clip, dir } of rows) {
     if (signal.aborted) return;
     const { duration, loop, frames } = actions[clip];
-    const { frameWidth, frameHeight } = drawCooperStrip(canvas, clip, dir, coat);
+    const { frameWidth, frameHeight } = drawCooperStrip(canvas, clip, dir);
     const dirName = directions[dir].toLowerCase().replace(' ','-');
     const file = `cooper_${dir}_${dirName}_${clip}.png`;
     const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));

@@ -29,7 +29,13 @@ pixels and a percentage of the 144 px default. Drag from 32 to 256 px or
 select Reset to return to 100%. The React and JavaScript examples use the selected
 pixel value. The package's `CooperWatcher` sits in the center of the demo and
 watches the pointer independently of the cursor size and mode.
-Drag to hold, scroll down to roll forward, scroll up to roll backward or
+Click a yarn ball to bat it, drag to carry it and release while moving to
+throw it. On a keyboard, focus a ball and press Space or Enter to bat it.
+The arrow keys move it a step at a time. The three balls come from the
+optional `CooperYarnBalls` component. The provider by itself adds only the
+cursor.
+
+Scroll down to roll forward, scroll up to roll backward or
 shake the pointer gently to purr. Wrap the app once, above its routes,
 to keep the cursor active during navigation.
 
@@ -53,10 +59,12 @@ and includes a complete example of using the hook.
 
 Select **Playground** or open `/cooper#playground` to keep Cooper centered.
 Pick an action and an arrow on the compass. Even Walk and Run play in place.
-Select the same action again to replay it. **Frames** opens the filmstrip
-for stepping through poses. **Bounds** marks the drawing cell and its anchor.
+Select the same action again to replay it. The filmstrip stays visible above
+the controls. Select a frame to pause, then use the left and right arrow
+keys to step through poses.
 The React and JavaScript examples use `CooperAnimation` and `mountCooperAnimation`
-with the selected action, direction, coat, skeleton and shadow settings.
+with the selected action, direction, skeleton and shadow settings. Both
+views and their exports use the package's default black coat.
 
 The separate `Cooper` component still provides a pointer-following cat and
 draggable yarn for apps that want an interactive canvas.
@@ -134,7 +142,7 @@ call `blendPose` with a fraction from zero to one and pass the result as
 | Skeleton, camera and coat presets | [Kinematics](../../packages/cooper/src/canvas/rig.ts) |
 | Ellipsoid projection, blending and visibility | [Surface](../../packages/cooper/src/canvas/surface.ts), [Marching Squares](../../packages/cooper/src/canvas/contours.ts) |
 | Face, bones, shadows and accents | [Detail drawing](../../packages/cooper/src/canvas/ink.ts), [Canvas renderer](../../packages/cooper/src/canvas/draw.ts) |
-| Interaction and scenery | [Gestures](../../packages/cooper/src/gestures.ts), [sound](../../packages/cooper/src/audio.ts), [rug and yarn](../../packages/cooper/src/canvas/stage.ts) |
+| Interaction and scenery | [Gestures](../../packages/cooper/src/gestures.ts), [sound](../../packages/cooper/src/audio.ts), [rug and yarn](../../packages/cooper/src/canvas/stage.ts), [draggable yarn balls](../../packages/cooper/src/CooperYarnBalls.tsx) |
 | Demo and shared controls | [Cooper components](../../src/cooper), [Cooper CSS](../../src/cooper/cooper.css), [shared standard](../global-standards/demo-ui.md) |
 | Optional PNG output | [Downloads](../../src/cooper/download.ts) |
 
@@ -150,10 +158,10 @@ merges their distance fields, traces the outline and tests overlap depth
 before adding creases and facial features. The page, module and offline
 build require no image assets, skeleton files, Blender or Python.
 
-Press **B** or select **Show bones**. In Playground, choose Walk, Right
-and Frames, then step through the thumbnails to see the knee and toe positions. PNGs
+Press **B** or select **Show bones**. In Playground, choose Walk and Right,
+then step through the thumbnails to see the knee and toe positions. PNGs
 are generated only when a strip download is requested. Each ZIP contains
-a manifest and clean transparent strips with the selected coat. The full
+a manifest and transparent strips of Cooper in his default black coat. The full
 set has 128 strips and 3,568 samples. Each row fits within 8,192 pixels.
 
 The [Blender export scripts](../../scripts/cooper/render.py) and

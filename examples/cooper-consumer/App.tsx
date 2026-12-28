@@ -26,21 +26,17 @@ export default function App() {
   const pet = useRef<CooperHandle>(null);
   const [frame, setFrame] = useState<PlayFrame>();
   const [paused, setPaused] = useState(false);
-  const [cocoa, setCocoa] = useState(false);
   const [visible, setVisible] = useState(true);
   const [enabled, setEnabled] = useState(true);
   const [size, setSize] = useState(defaultCursorSize);
   const [mode, setMode] = useState<CursorMode>('replace');
 
-  return <CooperProvider size={size} mode={mode} enabled={enabled} coat={cocoa ? 'cocoa' : 'black'}>
+  return <CooperProvider size={size} mode={mode} enabled={enabled}>
     <CursorControls toggle={() => setEnabled(!enabled)} onMode={setMode} onSize={setSize} />
     <button onClick={() => pet.current?.command('meow')}>Meow</button>
     <button onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
-    <button onClick={() => setCocoa(!cocoa)}>Switch coat</button>
     <button onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
-    {visible && (
-      <Cooper ref={pet} onChange={setFrame} paused={paused} coat={cocoa ? 'cocoa' : 'black'} />
-    )}
+    {visible && <Cooper ref={pet} onChange={setFrame} paused={paused} />}
     <output>{frame?.clip}</output>
     <CooperAnimation id="animation" action="walk" direction={2} paused={paused} style={{ width: 160 }} />
     <CooperWatcher style={{ width: 120 }} paused={paused} />

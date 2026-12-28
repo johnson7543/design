@@ -6,7 +6,7 @@
   "route": "/cooper#playground",
   "windowTitle": "Cooper — Design",
   "readySelector": "canvas.cooper-preview[data-clip]",
-  "recordingCss": ".cooper-cell { width: 340px; } .cooper-inspect > p { visibility: hidden; }",
+  "recordingCss": ".cooper-cell { width: 340px; } .cooper-inspect > p { visibility: hidden; } .cooper-film { display: none; }",
   "settleMs": 410,
   "viewport": {
     "width": 576,

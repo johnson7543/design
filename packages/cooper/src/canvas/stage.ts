@@ -1,17 +1,27 @@
 import { ellipse, fill, stroke, type Pen } from './ink.js';
 import { tau } from './motion.js';
 
-export function yarn(ctx: Pen, x: number, y: number, radius: number, rotation: number) {
+const yarnColors = {
+  coral: ['#f3aa96', '#ea6157', '#bd3528', '#8c201686', '#f0ccbdad'],
+  blue: ['#bdd6f0', '#759db0', '#436ea4', '#1f3a5286', '#d9ebf8ad'],
+  gold: ['#fef6e9', '#fbbf24', '#c07a3a', '#79553886', '#fffaf3ad'],
+};
+export type YarnColor = keyof typeof yarnColors;
+
+export function yarn(ctx: Pen, x: number, y: number, radius: number, rotation: number, color?: YarnColor) {
+  const [light, mid, edge, groove, shine] = yarnColors[color ?? 'coral'];
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(radius/32,radius/32);
   ctx.translate(-34,-32);
   ctx.lineCap = 'round';
-  const thread = new Path2D('M35 48C56 66 69 42 88 46S111 68 122 59C137 43 98 40 111 55S135 43 153 54');
-  ctx.translate(0,2);
-  stroke(ctx, thread, '#c07a3a3d', 5);
-  ctx.translate(0,-2);
-  stroke(ctx, thread, '#ea6157', 3.5);
+  if (!color) {
+    const thread = new Path2D('M35 48C56 66 69 42 88 46S111 68 122 59C137 43 98 40 111 55S135 43 153 54');
+    ctx.translate(0,2);
+    stroke(ctx, thread, '#c07a3a3d', 5);
+    ctx.translate(0,-2);
+    stroke(ctx, thread, '#ea6157', 3.5);
+  }
   ctx.save();
   ctx.translate(34,61);
   ctx.scale(1,.36);
@@ -24,12 +34,12 @@ export function yarn(ctx: Pen, x: number, y: number, radius: number, rotation: n
   ctx.rotate(rotation);
   ctx.translate(-34,-32);
   const gradient = ctx.createRadialGradient(24,15,0,24,15,48);
-  gradient.addColorStop(0,'#f3aa96');
-  gradient.addColorStop(.58,'#ea6157');
-  gradient.addColorStop(1,'#bd3528');
+  gradient.addColorStop(0,light);
+  gradient.addColorStop(.58,mid);
+  gradient.addColorStop(1,edge);
   fill(ctx,ellipse(34,32,29),gradient);
-  stroke(ctx,new Path2D('M8 44Q19 15 53 11M13 51Q24 21 58 17M20 56Q31 27 61 23M29 59Q39 34 62 30 M7 26Q12 29 14 30M11 17L20 23M17 11L28 17M26 6L36 13 M35 49Q43 49 55 52M42 41L60 45M51 34L62 37'),'#8c201686',2);
-  stroke(ctx,new Path2D('M9 39Q23 12 50 10M15 46Q28 20 55 16M21 51Q33 28 59 22M14 16L21 21M21 10L29 15'),'#f0ccbdad',1.7);
+  stroke(ctx,new Path2D('M8 44Q19 15 53 11M13 51Q24 21 58 17M20 56Q31 27 61 23M29 59Q39 34 62 30 M7 26Q12 29 14 30M11 17L20 23M17 11L28 17M26 6L36 13 M35 49Q43 49 55 52M42 41L60 45M51 34L62 37'),groove,2);
+  stroke(ctx,new Path2D('M9 39Q23 12 50 10M15 46Q28 20 55 16M21 51Q33 28 59 22M14 16L21 21M21 10L29 15'),shine,1.7);
   ctx.restore();
 }
 

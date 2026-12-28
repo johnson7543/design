@@ -44,7 +44,7 @@ try {
       assert.equal(typeof api.useCooper, 'function');
       const app = createElement('main', null, 'My app');
       assert.equal(renderToString(createElement(api.CooperProvider, null, app)), '<main>My app</main>');
-      for (const component of [api.Cooper, api.CooperAnimation, api.CooperWatcher]) {
+      for (const component of [api.Cooper, api.CooperAnimation, api.CooperWatcher, api.CooperYarnBalls]) {
         assert.equal(typeof component,'function');
         assert.match(renderToString(createElement(component)), /<canvas/);
       }
@@ -75,8 +75,7 @@ try {
   await button('Pause');
   await button('Meow');
   assert.equal(await image(pet), initial, 'Paused instance accepted a command');
-  await button('Switch coat');
-  assert.notEqual(await image(pet), initial, 'Coat update missing');
+  assert.equal(await page.$('input[type="color"], button::-p-aria(Switch coat)'), null);
   assert.equal(await image('.cooper-animation'), walk, 'Independent preview was changed');
   await button('Resume');
   await button('Meow');

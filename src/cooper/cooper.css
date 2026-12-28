@@ -20,21 +20,25 @@
   overflow: clip;
 }
 .cooper-preview, .cooper-film canvas { display: block; width: 100%; aspect-ratio: 20 / 19; pointer-events: none; }
-.cooper-volume { position: relative; }
+.cooper-volume { position: relative; z-index: 1; }
 .cooper-level {
   position: absolute;
   right: 0;
-  top: 100%;
-  padding-top: var(--space-2);
+  bottom: 100%;
+  padding-bottom: calc(var(--qr-drawer-padding-block) + var(--space-1));
   display: none;
 }
-.cooper-volume:is(:hover, :focus-within, [data-open="true"]) .cooper-level { display: block; }
+.cooper:has(.cooper-volume:is(:hover, :focus-within, [data-open="true"])) {
+  .cooper-level { display: block; }
+  .cooper-hint, .cooper-inspect > p { visibility: hidden; }
+}
 .cooper-level label {
   display: flex;
   align-items: center;
   gap: var(--qr-control-gap);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
+  background: var(--qr-surface-elevated);
   font-size: var(--qr-control-font-size);
   font-variant-numeric: tabular-nums;
 }
@@ -66,7 +70,7 @@
   font-weight: 500;
   line-height: 1.5;
 }
-.cooper-files, .cooper-transport, .cooper-speed, .cooper-timeline, .cooper-code-actions {
+.cooper-tools, .cooper-transport, .cooper-speed, .cooper-timeline, .cooper-background, .cooper-code-actions {
   display: flex;
   align-items: center;
   gap: var(--qr-control-gap);
@@ -76,7 +80,7 @@
   outline-offset: 2px;
 }
 
-/* Let the preview take the remaining space when the frame strip is toggled. */
+/* Fit the preview between the header and the playback controls. */
 .app-root.cooper {
   overflow-y: auto;
   padding-top: var(--cooper-header);
@@ -97,19 +101,7 @@
   transform: none;
   margin: 0 auto calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
 }
-.cooper-cell { position: relative; width: min(455px, 88vw, calc(100cqh - 38px)); }
-.cooper-cell[data-guides="true"] { outline: 1px dashed var(--qr-accent); }
-.cooper-cell[data-guides="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 50% 0 auto;
-  transform: translate(50%, 50%);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--qr-accent);
-  box-shadow: 0 0 0 2px var(--qr-surface-solid);
-}
+.cooper-cell { width: min(455px, 88vw, calc(100cqh - 38px)); }
 .cooper[data-stage-tone="night"] .cooper-inspect > p { color: var(--qr-on-night-stage); }
 .cooper-film {
   position: relative;
@@ -162,8 +154,8 @@
   align-items: center;
   min-width: 0;
 }
-.cooper-speed, .cooper-timeline output {
-  margin-left: auto;
+.cooper-speed, .cooper-timeline output { margin-left: auto; }
+.cooper-speed, .cooper-timeline output, .cooper-background {
   font-size: var(--qr-control-font-size);
   color: var(--qr-ink-muted);
   font-variant-numeric: tabular-nums;
@@ -172,7 +164,7 @@
 .cooper-playback input { width: 100%; min-width: 0; height: 22px; accent-color: var(--qr-accent); cursor: pointer; }
 .cooper-playback select { min-width: 0; }
 .cooper-speed select { width: 82px; }
-.cooper-options select { text-align: center; }
+.cooper-background select { flex: 1; text-align: center; }
 
 .cooper-cursor-stage {
   display: grid;
@@ -269,8 +261,7 @@
   .cooper-speed select { width: 68px; }
 }
 @media (max-width: 479px) {
-  .cooper-actions .cooper-thumbnail, .cooper-speed span, .cooper-options button span { display: none; }
-  .cooper-options button.season-chip { flex: none; width: var(--qr-control-height); min-width: 0; }
+  .cooper-actions .cooper-thumbnail, .cooper-speed span { display: none; }
   .cooper-speed { min-width: 0; }
   .cooper-speed select { width: 100%; }
 }
@@ -279,30 +270,31 @@
 }
 @media (max-width: 379px) {
   .cooper .design-type-tabs svg, .cooper [aria-label="Cursor mode"] svg { display: none; }
-  .cooper .brand-title { max-width: 28vw; text-overflow: ellipsis; overflow: hidden; }
 }
 @media (max-height: 690px) and (min-width: 641px), (max-height: 565px) {
-  .cooper .demo-controls {
+  /* Keep the filmstrip in view while the panel below it scrolls. */
+  .cooper-scene + .demo-controls, .cooper-film + .customizer-card {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .cooper .demo-controls .customizer-card { flex: none; }
+  .cooper-scene + .demo-controls .customizer-card { flex: none; }
+  /* The scrollable rail clips anything above its first row. */
+  .cooper-level { top: 100%; bottom: auto; padding: var(--space-2) 0 0; }
 }
-@media (max-height: 620px) {
-  .cooper-inspect:has(+ .demo-controls .cooper-film) > p { display: none; }
-  .cooper-inspect:has(+ .demo-controls .cooper-film) .cooper-cell { width: min(88vw, 100cqh - 12px); }
+@container (max-height: 140px) {
+  .cooper-inspect > p { display: none; }
+  .cooper-cell { width: min(88vw, 100cqh - 12px); }
 }
 @media (max-height: 500px) and (min-width: 641px) {
+  .cooper-inspect { flex-basis: 80px; }
+  .cooper-film button { width: 44px; }
   .cooper-scene { flex-basis: 90px; }
   .cooper-cursor-settings { grid-template-columns: 1.25fr 1fr; gap: var(--qr-control-gap); }
   .cooper-size .transition-speed-control { grid-template-columns: minmax(0, 1fr) auto; }
   .cooper-size label > span { display: none; }
 }
 @media (max-height: 500px) {
-  .cooper { overflow-y: auto; }
   .cooper-hint { display: none; }
-  .cooper-inspect > p { display: none; }
-  .cooper-cell { width: min(88vw, 100cqh - 12px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cooper .drawer-icon-btn:hover { transform: none; }

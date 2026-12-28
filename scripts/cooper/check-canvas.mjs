@@ -13,7 +13,7 @@ try {
   await page.setViewport({ width: 640, height: 480, deviceScaleFactor: 2 });
   const result = await page.evaluate(async code => {
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, mountCooper, mountCooperAnimation, mountCooperCursor } = await import(url);
+    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, cocoa, mountCooper, mountCooperAnimation, mountCooperCursor } = await import(url);
     URL.revokeObjectURL(url);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -115,6 +115,11 @@ try {
     document.body.append(canvas);
     const player = mountCooper(canvas);
     if (canvas.width !== 960 || canvas.height !== 640) throw Error('DPR mismatch');
+    const original = canvas.toDataURL();
+    player.configure({ coat: cocoa });
+    if (canvas.toDataURL() === original) throw Error('Coat update missing');
+    player.configure({});
+    if (canvas.toDataURL() !== original) throw Error('Default coat was not restored');
     player.command('meow');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (canvas.dataset.clip !== 'meow') throw Error('Module command failed');

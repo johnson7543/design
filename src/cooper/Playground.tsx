@@ -1,12 +1,11 @@
 import { memo, useCallback, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { actions, CooperAnimation, sampleTime, type CooperAnimationHandle, type Action, type Coat, type CooperAudio, type Selection } from '@johnson7543/cooper';
+import { actions, CooperAnimation, sampleTime, type CooperAnimationHandle, type Action, type CooperAudio, type Selection } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
 import { FrameStrip, Inspector, type Background } from './Inspector';
 import { directions, displayName } from './labels';
 import { Preview } from './Preview';
 
 export interface ViewProps {
-  coat: Coat;
   menu: ReactNode;
   paused: boolean;
   reduced: boolean;
@@ -31,9 +30,8 @@ const samples = {
 } satisfies Record<Action, [direction: number, frame: number]>;
 const clips = Object.keys(samples) as Action[];
 
-const ActionGrid = memo(function ActionGrid({ clip, coat, animate, onChoose }: {
+const ActionGrid = memo(function ActionGrid({ clip, animate, onChoose }: {
   clip: Action;
-  coat: Coat;
   animate: boolean;
   onChoose: (action: Action) => void;
 }) {
@@ -47,7 +45,7 @@ const ActionGrid = memo(function ActionGrid({ clip, coat, animate, onChoose }: {
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setHover(action); }}
         onBlur={() => setHover(undefined)} onClick={() => onChoose(action)}>
         <span className="cooper-thumbnail">
-          <Preview coat={coat} clip={action} dir={dir} frame={frame} animate={animate && hover === action} />
+          <Preview clip={action} dir={dir} frame={frame} animate={animate && hover === action} />
         </span>
         {displayName(action)}
       </DemoChoice>;
@@ -55,7 +53,7 @@ const ActionGrid = memo(function ActionGrid({ clip, coat, animate, onChoose }: {
   </div>;
 });
 
-export function Playground({ coat, menu, paused, reduced, selection, onSelect, audio, meowRef, bones,
+export function Playground({ menu, paused, reduced, selection, onSelect, audio, meowRef, bones,
   background, onBackground }: PlaygroundProps) {
   const { clip, dir } = selection;
   const player = useRef<CooperAnimationHandle>(null);
@@ -63,8 +61,6 @@ export function Playground({ coat, menu, paused, reduced, selection, onSelect, a
   const [frameIndex, setFrame] = useState(0);
   const [finished, setFinished] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [bounds, setBounds] = useState(false);
-  const [strip, setStrip] = useState(false);
   const { frames, duration, loop } = actions[clip];
   const frame = Math.min(frameIndex, frames-1);
   const playing = (manualPlay ?? !reduced) && !finished;
@@ -91,20 +87,20 @@ export function Playground({ coat, menu, paused, reduced, selection, onSelect, a
 
   return <>
     <div className="cooper-inspect">
-      <div className="cooper-cell" data-guides={bounds}>
+      <div className="cooper-cell">
         <CooperAnimation ref={player} className="cooper-preview" data-frame={frame}
           aria-label={['Cooper', displayName(clip), directions[dir]].join(', ')}
-          action={clip} direction={dir} coat={coat} bones={bones} shadow={background === 'Spring'}
+          action={clip} direction={dir} bones={bones} shadow={background === 'Spring'}
           speed={speed} loop={loop} audio={audio} onFrame={onFrame} paused={paused || !playing}
           reducedMotion={false} time={reduced && manualPlay === undefined ? sampleTime(clip, samples[clip][1]) : undefined} />
       </div>
       <p>{displayName(clip)} · {directions[dir]} · {duration} s{bones && ' · 35 joints'}</p>
     </div>
     <DemoControls>
-      {strip && <FrameStrip {...selection} coat={coat} frame={frame} bones={bones} onSeek={seek} />}
+      <FrameStrip {...selection} frame={frame} bones={bones} onSeek={seek} />
       <DemoPanel>
         {menu}
-        <ActionGrid clip={clip} coat={coat} animate={!paused && !reduced} onChoose={choose} />
+        <ActionGrid clip={clip} animate={!paused && !reduced} onChoose={choose} />
         <Inspector {...selection} frame={frame} speed={speed} onSpeed={setSpeed} playing={playing}
           onSeek={seek} onPlay={() => {
             if (finished) player.current?.seek(0);
@@ -115,8 +111,7 @@ export function Playground({ coat, menu, paused, reduced, selection, onSelect, a
             onSelect({ clip, dir: next });
             if (finished && manualPlay !== false && !reduced) player.current?.seek(0);
           }}
-          background={background} onBackground={onBackground} bounds={bounds} onBounds={setBounds}
-          strip={strip} onStrip={setStrip} />
+          background={background} onBackground={onBackground} />
       </DemoPanel>
     </DemoControls>
   </>;

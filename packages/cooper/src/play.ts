@@ -6,6 +6,7 @@ import { span as cellSpan } from './canvas/contours.js';
 import { black, type Coat } from './canvas/rig.js';
 import { drawCooper } from './canvas/draw.js';
 import { yarn } from './canvas/stage.js';
+import { placeYarn, rollYarn } from './yarn.js';
 
 export interface Selection { clip: Action; dir: number }
 export interface PlayFrame extends Selection { dragging: boolean }
@@ -87,10 +88,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   }
 
   function placeBall(x: number, y: number) {
-    const next = clamp(x, radius, width-radius);
-    ball.rotation += (next-ball.x)/radius;
-    ball.x = next;
-    ball.y = clamp(y, radius, height-radius);
+    placeYarn(ball, x, y, width, height, radius);
   }
 
   function resize() {
@@ -196,17 +194,6 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     }
   }
 
-  function physics(dt: number) {
-    if (grabbing || demoDrag || reduced || (!ball.vx && !ball.vy)) return;
-    placeBall(ball.x + ball.vx*dt, ball.y + ball.vy*dt);
-    if (ball.x <= radius || ball.x >= width-radius) ball.vx *= -.56;
-    if (ball.y <= radius || ball.y >= height-radius) ball.vy *= -.56;
-    const drag = Math.exp(-3.9*dt);
-    ball.vx *= drag;
-    ball.vy *= drag;
-    if (Math.hypot(ball.vx, ball.vy) < 3) ball.vx = ball.vy = 0;
-  }
-
   function pawHit() {
     hit = true;
     sound('paw');
@@ -245,7 +232,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       }
     }
     const moving = ball.vx || ball.vy || grabbing || demoDrag || target;
-    physics(dt);
+    if (!grabbing && !demoDrag && !reduced) rollYarn(ball, dt, width, height, radius);
     if (!reduced || dirty || moving || !actions[clip].loop || demoWalk || clip === 'purr360') paint(dt);
   }
 

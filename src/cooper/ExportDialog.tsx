@@ -4,11 +4,10 @@ import { DemoChoice, DemoCodeAction } from '../demo-ui/DemoChrome';
 import { DemoDialog } from '../demo-ui/DemoDialog';
 import { CodeView } from '../components/CodeView';
 import { directions, displayName } from './labels';
-import { actions, black, CooperAnimation, type Coat, type CursorMode, type Selection } from '@johnson7543/cooper';
+import { actions, CooperAnimation, type CursorMode, type Selection } from '@johnson7543/cooper';
 import { downloadModule, downloadPackage, downloadStrips } from './download';
 
 interface ExportProps {
-  coat: Coat;
   selection: Selection;
   cursor?: { size: number; mode: CursorMode };
   bones: boolean;
@@ -16,12 +15,12 @@ interface ExportProps {
   onClose: () => void;
 }
 
-function reactSnippet({ selection, coat, bones, cursor, shadow }: ExportProps) {
+function reactSnippet({ selection, bones, cursor, shadow }: ExportProps) {
   const component = cursor ? 'CooperProvider' : 'CooperAnimation';
   const props = [
     cursor ? `mode="${cursor.mode}" size={${cursor.size}}` : `action="${selection.clip}" direction={${selection.dir}}`,
     !cursor && !actions[selection.clip].loop && 'loop={false}',
-    coat !== black && 'coat="cocoa"', bones && 'bones', shadow && 'shadow',
+    bones && 'bones', shadow && 'shadow',
   ].filter(Boolean);
   const element = [component, ...props].join(' ');
   if (cursor) return `// npm install ./cooper.tgz
@@ -50,16 +49,15 @@ const formats = {
 } as const;
 type Format = keyof typeof formats;
 
-function snippet({ selection: { clip, dir }, coat, cursor, bones, shadow }: ExportProps) {
-  const palette = coat === black ? 'black' : 'cocoa';
-  if (cursor) return `import { mountCooperCursor, ${palette} } from "./cooper.js";
+function snippet({ selection: { clip, dir }, cursor, bones, shadow }: ExportProps) {
+  if (cursor) return `import { mountCooperCursor } from "./cooper.js";
 
 const cursor = mountCooperCursor({
-  mode: "${cursor.mode}", size: ${cursor.size}, coat: ${palette}, bones: ${bones}
+  mode: "${cursor.mode}", size: ${cursor.size}, bones: ${bones}
 });
 
 // Call cursor.destroy() when leaving the page.`;
-  return `import { mountCooperAnimation, ${palette} } from "./cooper.js";
+  return `import { mountCooperAnimation } from "./cooper.js";
 
 const canvas = document.createElement("canvas");
 canvas.style.width = "400px";
@@ -67,7 +65,7 @@ canvas.style.aspectRatio = "20 / 19";
 document.body.append(canvas);
 
 const player = mountCooperAnimation(canvas, {
-  action: "${clip}", direction: ${dir}, coat: ${palette},
+  action: "${clip}", direction: ${dir},
   loop: ${actions[clip].loop}, bones: ${bones}, shadow: ${shadow}
 });
 
@@ -75,7 +73,7 @@ const player = mountCooperAnimation(canvas, {
 }
 
 export function ExportDialog(props: ExportProps) {
-  const { coat, selection, onClose } = props;
+  const { selection, onClose } = props;
   const [format, setFormat] = useState<Format>('react');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -114,7 +112,7 @@ export function ExportDialog(props: ExportProps) {
     try {
       if (kind === 'package') await downloadPackage();
       else if (kind === 'module') await downloadModule();
-      else await downloadStrips(coat, kind === 'one' ? selection : undefined, controller.signal, setCount);
+      else await downloadStrips(kind === 'one' ? selection : undefined, controller.signal, setCount);
     } catch {
       setError('Unable to prepare this download. Please retry.');
     } finally {
@@ -146,7 +144,7 @@ export function ExportDialog(props: ExportProps) {
       {error || (copy === 'done' ? 'Code copied.' : copy === 'failed' ? 'Copy unavailable. The code is selected for manual copying.' : '')}
     </p>
     {format === 'png' ? <figure className="cooper-export-pose">
-      <CooperAnimation action={selection.clip} direction={selection.dir} coat={coat} />
+      <CooperAnimation action={selection.clip} direction={selection.dir} />
       <figcaption>{displayName(selection.clip)} · {directions[selection.dir]}</figcaption>
     </figure> : <section key={format} className="share-code-card cooper-example">
       <div className="share-code-header">

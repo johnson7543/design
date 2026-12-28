@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { TREE_THEME_PRESETS } from 'designqr';
-import { Bone, MousePointer2, Palette, PawPrint } from 'lucide-react';
+import { Bone, MousePointer2, PawPrint } from 'lucide-react';
 import { DemoChoice, DemoExportButton, DemoHeader } from '../demo-ui/DemoChrome';
 import type { Background } from './Inspector';
 import { Playground } from './Playground';
 import { CursorDemo } from './CursorDemo';
 import { ExportDialog } from './ExportDialog';
-import { black, cocoa, CooperAudio, defaultCursorSize, useCooperReducedMotion,
+import { CooperAudio, defaultCursorSize, useCooperReducedMotion,
   type Action, type CursorMode, type Selection } from '@johnson7543/cooper';
 import { Sound } from './Sound';
 import './cooper.css';
@@ -20,7 +20,6 @@ export default function CooperPage() {
   const [selected, select] = useState<Selection>({ clip: 'idle', dir: 0 });
   const [exporting, setExporting] = useState(false);
   const [bones, setBones] = useState(false);
-  const [coat, setCoat] = useState(black);
   const [audio] = useState(() => new CooperAudio());
   const meow = useRef<() => void>(null);
   const [cursor, setCursor] = useState(() => window.location.hash !== '#playground');
@@ -55,31 +54,27 @@ export default function CooperPage() {
         <PawPrint size={15} />Playground
       </DemoChoice>
     </div>
-    <div className="cooper-files">
-      <button type="button" className={`drawer-icon-btn${coat === cocoa ? ' active' : ''}`}
-        aria-label="Cocoa coat" aria-pressed={coat === cocoa} title={coat === black ? 'Try cocoa coat' : 'Restore black coat'}
-        onClick={() => setCoat(coat === black ? cocoa : black)}><Palette size={17} /></button>
+    <div className="cooper-tools">
+      <button type="button" className={`drawer-icon-btn${bones ? ' active' : ''}`}
+        title={`${bones ? 'Hide' : 'Show'} bones (B)`} aria-label="Show bones" aria-pressed={bones}
+        onClick={() => setBones(value => !value)}><Bone size={17} /></button>
+      <Sound audio={audio} paused={exporting} meow={() => meow.current?.()} />
       <DemoExportButton label="Export Cooper" aria-expanded={exporting} onClick={() => setExporting(true)} />
     </div>
   </div>;
-  const shared = { menu, coat, bones, reduced, paused: exporting, audio, meowRef: meow };
+  const shared = { menu, bones, reduced, paused: exporting, audio, meowRef: meow };
   return (
     <main className="app-root cooper" style={springThemeStyle} data-view={view}
       data-stage-tone={view === 'Dark' ? 'night' : undefined}
       onContextMenu={event => {
         if (!exporting && (event.button === 2 || event.ctrlKey)) event.preventDefault();
       }}>
-      <DemoHeader title="Cooper" githubLabel="Cooper" actions={<>
-        <button type="button" className={`drawer-icon-btn${bones ? ' active' : ''}`}
-          title={`${bones ? 'Hide' : 'Show'} bones (B)`} aria-label="Show bones" aria-pressed={bones}
-          onClick={() => setBones(value => !value)}><Bone size={17} /></button>
-        <Sound audio={audio} paused={exporting} meow={() => meow.current?.()} />
-      </>} />
+      <DemoHeader title="Cooper" />
       {cursor
         ? <CursorDemo {...shared} mode={cursorMode} size={cursorSize} onSize={setCursorSize} onMode={setCursorMode}
             clip={cursorClip} onClip={setCursorClip} />
         : <Playground {...shared} selection={selected} onSelect={select} background={bg} onBackground={setBg} />}
-      {exporting && <ExportDialog coat={coat} selection={cursor ? { clip: cursorClip, dir: 0 } : selected} bones={bones}
+      {exporting && <ExportDialog selection={cursor ? { clip: cursorClip, dir: 0 } : selected} bones={bones}
         shadow={!cursor && bg === 'Spring'}
         cursor={cursor ? { size: cursorSize, mode: cursorMode } : undefined} onClose={() => setExporting(false)} />}
     </main>

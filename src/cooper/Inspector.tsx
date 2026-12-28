@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpLeft,
-  ArrowUpRight, Film, Move, Pause, Play, Scan, StepBack, StepForward } from 'lucide-react';
-import { DemoChoice } from '../demo-ui/DemoChrome';
-import { actions, type Coat, type Selection } from '@johnson7543/cooper';
+  ArrowUpRight, Move, Pause, Play, StepBack, StepForward } from 'lucide-react';
+import { actions, type Selection } from '@johnson7543/cooper';
 import { Preview } from './Preview';
 import { directions } from './labels';
 
@@ -16,17 +15,25 @@ type Timeline = Selection & {
   onSeek: (frame: number) => void;
 };
 
-export function FrameStrip({ clip, dir, frame, coat, bones, onSeek }: Timeline & { coat: Coat; bones: boolean }) {
+function revealSelection(row: HTMLDivElement) {
+  const item = row.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+  if (!item) return;
+  const left = item.offsetLeft;
+  if (left < row.scrollLeft || left + item.offsetWidth > row.scrollLeft + row.clientWidth) {
+    row.scrollLeft = left - (row.clientWidth - item.offsetWidth) / 2;
+  }
+}
+
+export function FrameStrip({ clip, dir, frame, bones, onSeek }: Timeline & { bones: boolean }) {
   const film = useRef<HTMLDivElement>(null);
   const { frames } = actions[clip];
+  useLayoutEffect(() => revealSelection(film.current!), [frame, clip, dir]);
   useEffect(() => {
     const row = film.current!;
-    const item = row.children[frame] as HTMLButtonElement;
-    const left = item.offsetLeft;
-    if (left < row.scrollLeft || left + item.offsetWidth > row.scrollLeft + row.clientWidth) {
-      row.scrollLeft = left - (row.clientWidth - item.offsetWidth) / 2;
-    }
-  }, [frame, clip, dir]);
+    const observer = new ResizeObserver(() => revealSelection(row));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
 
   return <div className="cooper-film" role="group" aria-label="Sprite strip" ref={film}>
     {Array.from({ length: frames }, (_, i) => (
@@ -40,7 +47,7 @@ export function FrameStrip({ clip, dir, frame, coat, bones, onSeek }: Timeline &
           (film.current!.children[target] as HTMLButtonElement).focus({ preventScroll: true });
         }}
         onClick={() => onSeek(i)}>
-        <Preview coat={coat} clip={clip} dir={dir} frame={i} bones={bones} />
+        <Preview clip={clip} dir={dir} frame={i} bones={bones} />
       </button>
     ))}
   </div>;
@@ -54,14 +61,10 @@ type InspectorProps = Timeline & {
   onDirection: (dir: number) => void;
   background: Background;
   onBackground: (value: Background) => void;
-  bounds: boolean;
-  onBounds: (value: boolean) => void;
-  strip: boolean;
-  onStrip: (value: boolean) => void;
 };
 
 export function Inspector({ clip, dir, frame, speed, onSpeed, playing, onPlay, onDirection, onSeek,
-  background, onBackground, bounds, onBounds, strip, onStrip }: InspectorProps) {
+  background, onBackground }: InspectorProps) {
   const { frames } = actions[clip];
   return <div className="cooper-inspect-tools">
     <div className="cooper-compass" role="group" aria-label="Direction">
@@ -93,17 +96,12 @@ export function Inspector({ clip, dir, frame, speed, onSpeed, playing, onPlay, o
         <input type="range" min={0} max={frames-1} value={frame} aria-label="Timeline" onChange={event => onSeek(+event.target.value)} />
         <output aria-label="Current frame" aria-live="off">{frame+1} / {frames}</output>
       </div>
-      <div className="season-tabs cooper-options" role="group" aria-label="Preview options">
+      <label className="cooper-background">
+        Background
         <select className="season-chip" value={background} aria-label="Background" onChange={event => onBackground(event.target.value as Background)}>
           {backgrounds.map(name => <option value={name} key={name}>{name}</option>)}
         </select>
-        <DemoChoice selected={strip} onClick={() => onStrip(!strip)} aria-label="Frames" title="Frame strip">
-          <Film size={15} /><span>Frames</span>
-        </DemoChoice>
-        <DemoChoice selected={bounds} onClick={() => onBounds(!bounds)} aria-label="Bounds" title="Frame bounds">
-          <Scan size={15} /><span>Bounds</span>
-        </DemoChoice>
-      </div>
+      </label>
     </div>
   </div>;
 }

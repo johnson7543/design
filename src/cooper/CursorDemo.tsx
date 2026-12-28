@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import { CircleDot, MousePointer2, RotateCcw } from 'lucide-react';
-import { actions, CooperAnimation, CooperProvider, CooperWatcher, useCooper,
+import { actions, CooperAnimation, CooperProvider, CooperWatcher, CooperYarnBalls, useCooper,
   defaultCursorSize, minCursorSize, maxCursorSize,
   type Action, type CursorMode, type PetPose } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
@@ -21,7 +21,7 @@ type CursorProps = ViewProps & {
 };
 
 export function CursorDemo(props: CursorProps) {
-  const { mode, size, bones, coat, audio, paused } = props;
+  const { mode, size, bones, audio, paused } = props;
   const [live, setLive] = useState<Action | null>(null);
   const last = useRef<Action | null>(null);
 
@@ -34,12 +34,12 @@ export function CursorDemo(props: CursorProps) {
     }
   }, []);
 
-  return <CooperProvider enabled={!paused} mode={mode} size={size} coat={coat} bones={bones} audio={audio} onPose={onPose}>
+  return <CooperProvider enabled={!paused} mode={mode} size={size} bones={bones} audio={audio} onPose={onPose}>
     <CursorControls {...props} live={live} />
   </CooperProvider>;
 }
 
-function CursorControls({ menu, coat, bones, reduced, paused, clip, onClip, onSize, onMode, meowRef, live, audio }:
+function CursorControls({ menu, bones, reduced, paused, clip, onClip, onSize, onMode, meowRef, live, audio }:
   CursorProps & { live: Action | null }) {
   const { command, mode, size } = useCooper();
   const percent = Math.round(100*size/defaultCursorSize);
@@ -65,16 +65,18 @@ function CursorControls({ menu, coat, bones, reduced, paused, clip, onClip, onSi
 
   return <>
     <div className="cooper-scene cooper-cursor-stage">
-      <CooperWatcher coat={coat} bones={bones} paused={paused} />
+      <CooperWatcher bones={bones} paused={paused} />
+      <CooperYarnBalls paused={paused} />
       {!live && <CooperAnimation className="cooper-cursor-preview" cursorMode={mode}
         style={{ width: size, '--cooper-size-ratio': size/maxCursorSize } as CSSProperties}
-        action={clip} coat={coat} bones={bones} paused={paused} shadow
+        action={clip} bones={bones} paused={paused} shadow
         time={reduced && clip !== 'idle' ? actions[clip].duration*.4 : undefined} />}
     </div>
     <DemoControls>
       <p className="cooper-hint"><MousePointer2 size={15} aria-hidden="true" />
-        {reduced ? 'Reduced motion keeps your system cursor.' : !live ? 'Move a mouse or try an action below.'
-          : 'Cooper watches your pointer. Click to swat, drag to hold or scroll to roll.'}
+        {reduced ? 'Tap or drag a ball. Reduced motion is on.'
+          : live ? 'Click to swat a ball, drag to throw, or scroll to roll.'
+            : 'Tap or drag a ball. Move your mouse to try Cooper.'}
       </p>
       <DemoPanel>
         {menu}
@@ -107,7 +109,7 @@ function CursorControls({ menu, coat, bones, reduced, paused, clip, onClip, onSi
             <DemoChoice key={id} selected={(live ?? clip) === id} disabled={paused}
               onClick={() => choose(id)}>
               <span className="cooper-thumbnail">
-                <Preview coat={coat} clip={id} dir={0} frame={Math.floor(actions[id].frames*.4)} />
+                <Preview clip={id} dir={0} frame={Math.floor(actions[id].frames*.4)} />
               </span>
               {label}
             </DemoChoice>

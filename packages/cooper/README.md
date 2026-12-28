@@ -96,6 +96,13 @@ export function CursorSettings() {
 `coat`, `bones`, `paused`, `reducedMotion` and canvas attributes. Use
 `useCooperReducedMotion()` to respect the same preference in custom controls.
 
+To try the cursor on real draggable targets, render `<CooperYarnBalls />`
+inside a positioned container with room to play. The three yarn buttons
+fill that area as an overlay, leaving the space between them interactive.
+Click to bat a ball, drag and release to throw, or focus a ball and use
+the arrow keys. The component accepts `paused` and `reducedMotion`. It is
+optional and the provider never inserts it automatically.
+
 Cooper covers the current document, including controls rendered through portals. Touch and pen input, forced colors, form fields, editable content, native dialogs, embedded frames, specialized CSS cursors and dedicated Cooper playgrounds retain their own behavior. Add `data-cooper-cursor="native"` to any element to opt its subtree out. The app's cursor is restored when the provider unmounts.
 
 For plain JavaScript, call `const cursor = mountCooperCursor({ mode: "beside", size: 144 })` from the standalone `cooper.js` download after the body exists. Switch with `cursor.configure({ mode: "replace" })`. This preserves the other options. The controller also supports `command` and `destroy`.

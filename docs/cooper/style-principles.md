@@ -21,8 +21,9 @@ Turn continuously on the live cursor. Use the same rig at all eight compass
 angles to preserve the asymmetric tail and paw movements. At rest and at
 a walk, carry the tail high with a soft hook that sweeps behind the ears
 in front view. Trail it low in a run and curl it along the floor when seated.
-A cocoa coat with blue eyes is available as a one-click preview. Keep black
-as the default.
+Use the package's default black coat in both views, all thumbnails, PNG
+exports and the [React example](../../examples/cooper-consumer/App.tsx).
+Keep coat selection in the package API.
 
 Leave a gap between the standing front paws. Dip the shoulders and keep
 three paws planted for a single swat. When leaping, gather the hind feet,
@@ -36,14 +37,18 @@ Leave room for the full reach of each effect, including the side angles.
 ## Layout and responsive behavior
 
 Use the [shared demo layout](../global-standards/demo-ui.md). The hosted
-and offline demos open in **Cursor**. Keep the two view choices, **Cursor**
-and **Playground**, on the left of the first row with coat and Export on
-the right. Use the same Spring sky and radial gradient as Pullground Classic.
+and offline demos open in **Cursor**. Keep the title and GitHub link in the
+header. In both views, put **Cursor** and **Playground** on the left of the
+bottom panel's first row and the bones, sound and Export buttons on
+the right. Keep the row on one line. Open the volume slider above the sound
+button, or below it when the panel scrolls. Hide the hint or caption while
+the slider is open and reserve its space so Cooper stays in place. Use
+the same Spring sky and radial gradient as Pullground Classic.
 
 In Cursor, keep a separate [seated Cooper](../../packages/cooper/src/CooperWatcher.tsx)
 in the center of the stage. Turn the head toward the pointer, letting the
 shoulders follow. Keep the cat seated through cursor actions. Share the
-coat and skeleton settings. Freeze the pose for reduced motion and Export.
+skeleton setting with the cursor. Freeze the pose for reduced motion and Export.
 Place **Replace cursor** and **Beside cursor** above the size control
 and the four actions. Give the slider a full row, with the pixel value,
 percentage and a reset button. Use the package limits of 32 and 256 CSS
@@ -58,18 +63,29 @@ with a point or arrow at the lower right of the seated cat. Fit this sample
 proportionally to the available space on small screens. Always supply the
 original pixel value to the live provider and export examples.
 
+Place three [yarn balls](../../packages/cooper/src/CooperYarnBalls.tsx)
+around the seated Cooper, clear of the header, controls and lower-right
+sample. Make each a real button with a target at least 44 px across. A
+click bats the ball on the paw strike. Dragging keeps the original grab
+point under the pointer. A flick rolls the ball until friction stops it.
+Balls rebound off one another and the stage edges. A slow release leaves
+the ball in place. Support touch, Space, Enter and arrow-key movement.
+With reduced motion, clicks step the ball directly and drags have no
+inertia. Freeze the balls for Export. Keep them out of Playground and
+the default provider.
+
 In **Playground**, center a single fixed drawing cell above the controls.
 Show all 16 actions in four rows of four, followed by the eight-way compass
 on the left and playback controls on the right. Keep the direction independent
 of the action. On Spring, use contact shadows to ground the paws. Light,
 Dark and Checker show the unshaded cell. Keep the caption short and show
-the frame counter beside the timeline. The **Frames** toggle opens a
-horizontal strip above the panel. Keep shadows, guides and bones out of PNGs.
+the frame counter beside the timeline. Always show the horizontal filmstrip
+above the panel. Place the Background picker below the timeline. Keep
+shadows and bones out of PNGs.
 
-Below 480 px, keep all action labels, hide their thumbnails and use the
-Frames and Bounds icons with accessible names. At short heights, prioritize
-the drawing over its caption and let the controls scroll within their rail.
-Keep the cat in view when scrolling to the compass.
+Below 480 px, keep all action labels and hide their thumbnails. At short
+heights, hide the caption and let the panel scroll independently so the
+cat and filmstrip stay visible when scrolling to the compass.
 
 ## Component contracts
 
@@ -80,7 +96,7 @@ Keep the cat in view when scrolling to the compass.
 | [Playground](../../src/cooper/Playground.tsx) | Play the chosen action in place. Mouse movement, clicks on the stage and touch drags leave the selection alone. Keep the action and direction when switching views. Animate thumbnails on hover or keyboard focus. |
 | [Drawing](../../packages/cooper/src/canvas/draw.ts) | Compute poses from time, project at 22 degrees and draw the merged silhouette, depth-tested creases, facial features and action effects. Scale the backing buffer with device pixel ratio. |
 | [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both views. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
-| [Playground inspection tools](../../src/cooper/Inspector.tsx) | Choose the direction, speed and backdrop. Show the active thumbnail, frame counter, duration and optional joint count. Bounds marks the transparent cell and bottom-center anchor. |
+| [Playground inspection tools](../../src/cooper/Inspector.tsx) | Choose the direction, speed and backdrop. Keep the selected thumbnail in view and in sync with the timeline. Show the frame counter, duration and optional joint count. |
 | [Preview](../../src/cooper/Preview.tsx) | Use the package player for every preview and thumbnail. Keep cursor tracking, poses, timing and drawing inside the package. The filmstrip represents fixed samples of a continuous animation. |
 | [Export](../../src/cooper/ExportDialog.tsx) | Pause the underlying view. Open on React with an installable archive and an example for the current mode. Offer a standalone module under JavaScript. Use shared Copy and Wrap actions for both. Under PNG, preview the selected pose and offer a ZIP of its strip or all 128 views. |
 

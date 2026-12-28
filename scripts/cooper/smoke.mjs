@@ -93,14 +93,21 @@ try {
     await page.waitForSelector('.cooper-watcher[data-clip="sit"]');
     assert.deepEqual(await page.$$eval('[aria-label="View"] button', buttons =>
       buttons.map(button => [button.ariaLabel, button.ariaPressed])), [['Cursor', 'true'], ['Playground', 'false']]);
-    assert.equal(await page.$('.cooper-pet, .cooper-preview'), null);
+    assert.equal(await page.$('.cooper-pet, .cooper-preview, .cooper-film'), null);
+    assert.equal(await page.$$eval('.cooper-yarn-balls button', buttons => buttons.length), 3);
     assert.equal(await page.$$eval('.cooper img', nodes => nodes.length),0);
     assert.equal(await page.title(), url === local ? 'Cooper — Canvas playground' : 'Cooper — Design');
   }
+  const ballCenter = color => page.$eval(`[aria-label="Bat the ${color} yarn ball"]`, el => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width/2, y: r.y + r.height/2 };
+  });
   async function fit() {
+    assert.deepEqual(await page.$$eval('.demo-controls .action-buttons-row button', buttons =>
+      buttons.map(button => button.ariaLabel)), ['Cursor', 'Playground', 'Show bones', 'Sound', 'Export Cooper']);
     const faults = await page.evaluate(() => {
       const root = document.querySelector('.cooper');
-      const list = [...root.querySelectorAll('.customizer-card button, select, input[type=range], .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
+      const list = [...root.querySelectorAll('.customizer-card button, .cooper-yarn-balls button, select, input[type=range], .cooper-film, .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
       const failures = list.filter(element => {
         const b = element.getBoundingClientRect();
         return b.left < -1 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight;
@@ -109,6 +116,15 @@ try {
       return failures;
     });
     assert.deepEqual(faults, []);
+  }
+  async function checkFilmstrip() {
+    await page.waitForSelector('.cooper-film', { visible: true, timeout: 4000 });
+    assert.equal(await page.$('[aria-label="Frames"], [aria-label="Bounds"], [data-guides]'), null);
+    assert.ok(await page.$eval('.cooper-film', strip => {
+      const timeline = document.querySelector('[aria-label="Timeline"]');
+      return strip.children.length === Number(timeline.max) + 1 &&
+        strip.children[timeline.valueAsNumber]?.ariaPressed === 'true';
+    }), 'The visible filmstrip should match the timeline');
   }
 
   // The pointer-following pet and yarn remain part of the downloadable module.
@@ -254,6 +270,29 @@ try {
     }, { timeout: 3500 }, side);
   }
   async function cursorGestures() {
+    const coral = await ballCenter('coral');
+    await page.mouse.click(coral.x, coral.y);
+    await cursorClip('pawLeft');
+    await page.waitForFunction(x => {
+      const rect = document.querySelector('.cooper-yarn-balls button').getBoundingClientRect();
+      return Math.abs(rect.x + rect.width/2 - x) > 16;
+    }, { timeout: 3500 }, coral.x);
+
+    const blue = await ballCenter('blue');
+    await page.mouse.move(blue.x, blue.y);
+    await page.mouse.down();
+    await page.mouse.move(blue.x + 80, blue.y + 40, { steps: 5 });
+    await page.waitForSelector('.cooper-yarn-balls button[data-dragging]');
+    await page.waitForSelector('.cooper-cursor[data-holding]');
+    await cursorClip('stretch');
+    const carried = await ballCenter('blue');
+    assert.ok(Math.abs(carried.x - blue.x - 80) < 2 && Math.abs(carried.y - blue.y - 40) < 2);
+    await settle(160);
+    await page.mouse.up();
+    await settle(250);
+    assert.deepEqual(await ballCenter('blue'), carried, 'Dropping a ball also fired a swat');
+    assert.equal(await page.$('.cooper-yarn-balls button[data-dragging]'), null);
+
     await page.mouse.click(495, 312, { button: 'right' });
     await cursorClip('pawRight');
     assert.deepEqual(await menuResults(), [true], 'Right-click opened the menu in Cursor');
@@ -315,7 +354,6 @@ try {
   assert.ok(await originalCursor.evaluate(n => n.isConnected && n.width === 288));
   await page.focus('[aria-label="Cursor size"]');
   await page.keyboard.press('ArrowRight');
-  await click('Cocoa coat');
   await click('Show bones');
   await page.waitForSelector('.cooper-cursor[width="296"]:not([hidden])');
   await page.click(modes + ' button:last-child');
@@ -330,9 +368,9 @@ try {
   await page.click('.share-code-view', { button: 'right' });
   assert.deepEqual(await menuResults(), [false], 'Export code should retain its native menu');
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
-    /<CooperProvider mode="beside" size=\{148\} coat="cocoa" bones>/);
+    /<CooperProvider mode="beside" size=\{148\} bones>/);
   await page.click('[data-share-mode="javascript"]');
-  assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 148/);
+  assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 148, bones: true/);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
   await page.click(modes + ' button:first-child');
@@ -343,7 +381,8 @@ try {
   await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
   await click('Playground');
   await page.waitForSelector('.cooper-preview[data-clip="idle"]');
-  assert.equal(await page.$('.cooper-cursor, [data-cooper-cursor-active], .cooper-pet, .cooper-watcher'), null);
+  await checkFilmstrip();
+  assert.equal(await page.$('.cooper-cursor, [data-cooper-cursor-active], .cooper-pet, .cooper-watcher, .cooper-yarn-balls'), null);
   const choose = async clip => {
     await page.click(`[data-action="${clip}"]`);
     await page.waitForSelector(`.cooper-preview[data-clip="${clip}"]`);
@@ -364,6 +403,7 @@ try {
   assert.equal(await page.$eval('[aria-label="Cursor size"]', input => input.valueAsNumber), 148);
   await click('Playground');
   await page.waitForSelector('.cooper-preview[data-clip="run"][data-direction="2"]');
+  await checkFilmstrip();
   await click('Show bones');
   await page.waitForSelector('.cooper-preview[data-bones=false]');
   await page.keyboard.press('b');
@@ -399,6 +439,40 @@ try {
     await page.mouse.move(30, 100);
     await settle(150);
     assert.ok(seated === await image('.cooper-watcher'), 'Reduced motion moved the seated Cooper');
+    await page.focus('[aria-label="Sound"]');
+    await page.keyboard.press('Tab');
+    assert.ok(await page.$eval('[aria-label="Volume"]', slider => {
+      const r = slider.getBoundingClientRect();
+      return slider === document.activeElement && document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === slider;
+    }), 'The volume slider must be reachable from the bottom toolbar');
+    await page.keyboard.press('Tab');
+    const gold = await ballCenter('gold');
+    const waitForGoldMove = (x, distance) => page.waitForFunction((start, minimum) => {
+      const rect = document.querySelector('[aria-label="Bat the gold yarn ball"]').getBoundingClientRect();
+      return rect.x + rect.width/2 - start >= minimum;
+    }, { timeout: 3000 }, x, distance);
+    if (width <= 390) {
+      await page.touchscreen.touchStart(gold.x, gold.y);
+      await page.touchscreen.touchMove(gold.x + 40, gold.y + 25);
+      await page.touchscreen.touchEnd();
+      await waitForGoldMove(gold.x, 37);
+      const drop = await ballCenter('gold');
+      assert.ok(Math.abs(drop.x-gold.x-40) < 3 && Math.abs(drop.y-gold.y-25) < 3);
+      await settle(200);
+      assert.deepEqual(await ballCenter('gold'), drop, 'Reduced motion allowed a flick');
+      await page.tap('[aria-label="Bat the gold yarn ball"]');
+      await waitForGoldMove(drop.x, 20);
+      await settle(150);
+      assert.ok(Math.abs((await ballCenter('gold')).x - drop.x - 22) < 1, 'A tap should move the ball once');
+    } else {
+      await page.focus('[aria-label="Bat the gold yarn ball"]');
+      await page.keyboard.press('ArrowRight');
+      await waitForGoldMove(gold.x, 16);
+      const moved = await ballCenter('gold');
+      assert.equal(moved.x, gold.x + 16);
+      await page.keyboard.press('Space');
+      await waitForGoldMove(moved.x, 20);
+    }
     if (width <= 390) await page.tap(modes + ' button:last-child');
     else await page.click(modes + ' button:last-child');
     await page.waitForSelector('canvas.cooper-cursor-preview[data-mode="beside"]');
@@ -411,19 +485,25 @@ try {
     if (width <= 390) await page.tap('[aria-label="Playground"]');
     else await click('Playground');
     await page.waitForSelector('.cooper-preview');
+    await checkFilmstrip();
     await fit();
     const still = await image('.cooper-preview');
     await settle(250);
     assert.ok(still === await image('.cooper-preview'), 'Reduced motion has a moving idle pose');
-    await click('Cocoa coat');
-    await settle(120);
-    assert.ok(still !== await image('.cooper-preview'), 'Coat did not change');
-    await click('Cocoa coat');
     const clips = await page.$$eval('[data-action]', nodes => nodes.map(node => node.dataset.action));
     assert.equal(new Set(clips).size, 16);
     const directions = '[aria-label="Direction"] button';
     assert.equal(await page.$$eval(directions, nodes => nodes.length), 8);
     if (width === 1440) {
+      await click('Frame 9');
+      await page.setViewport({ width: 320, height: 568 });
+      await page.waitForFunction(() => {
+        const strip = document.querySelector('.cooper-film').getBoundingClientRect();
+        const current = document.querySelector('.cooper-film [aria-pressed=true]').getBoundingClientRect();
+        return current.left >= strip.left && current.right <= strip.right;
+      }, { timeout: 3000 });
+      assert.equal(await frame(), 8, 'Resizing changed the selected frame');
+      await page.setViewport({ width, height });
       for (const clip of clips) {
         await choose(clip);
         assert.equal(await page.$eval('[data-action][aria-pressed=true]', el => el.dataset.action), clip);
@@ -464,8 +544,7 @@ try {
       }, source);
     }
     await choose('spinFall');
-    await click('Frames');
-    await page.waitForSelector('.cooper-film');
+    await checkFilmstrip();
     await fit();
     await click('Up left');
     await page.waitForSelector('.cooper-preview[data-direction="5"][data-clip="spinFall"]');
@@ -496,11 +575,13 @@ try {
     await page.focus('[aria-label="Timeline"]');
     await page.keyboard.press('Home');
     assert.equal(await frame(), 0);
+    assert.deepEqual(await page.$$eval('[aria-label="Background"] option', options => options.map(o => o.value)),
+      ['Spring', 'Light', 'Dark', 'Checker']);
     await page.select('[aria-label="Background"]', 'Dark');
-    await click('Bounds');
-    await page.waitForSelector('[data-stage-tone="night"] [data-guides="true"]');
+    await page.waitForSelector('[data-stage-tone="night"] .cooper-film');
     await page.select('[aria-label="Background"]', 'Checker');
     await page.waitForSelector('[data-view="Checker"]');
+    await checkFilmstrip();
     await fit();
   }
 
@@ -524,16 +605,16 @@ try {
     await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
   }
   await click('Playground');
+  await checkFilmstrip();
   await choose('walk');
   await click('Right');
-  await click('Cocoa coat');
   await click('Export Cooper');
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
-    /<CooperAnimation action="walk" direction=\{2\} coat="cocoa" bones shadow \/>/);
+    /<CooperAnimation action="walk" direction=\{2\} bones shadow \/>/);
   await page.click('[data-share-mode="javascript"]');
   const animation = await page.$eval('.share-code-view', node => node.textContent);
-  assert.match(animation, /mountCooperAnimation\(canvas, \{\s*action: "walk", direction: 2, coat: cocoa/);
-  assert.doesNotMatch(animation, /requestAnimationFrame|mountCooper\(/);
+  assert.match(animation, /mountCooperAnimation\(canvas, \{\s*action: "walk", direction: 2,\s*loop: true, bones: true, shadow: true/);
+  assert.doesNotMatch(animation, /requestAnimationFrame|mountCooper\(|coat:|cocoa/);
   await page.click('[data-share-mode="png"]');
   await page.waitForSelector('.cooper-export-pose canvas[data-direction="2"][data-clip="walk"]');
   await page.click('.cooper-downloads button:first-child');
