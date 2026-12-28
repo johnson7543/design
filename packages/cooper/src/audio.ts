@@ -1,3 +1,4 @@
+import type { Action } from './canvas/motion.js';
 import effects from './foley.mp3?inline';
 
 const cues = {
@@ -52,6 +53,12 @@ export class CooperAudio {
     this.sequence++;
     this.playing?.stop();
     this.playing = undefined;
+  }
+
+  /** Start an action cue. The player times paw strikes to contact. */
+  playAction(action: Action) {
+    if (action === 'meow') this.play(this.level < 40 ? 'soft' : 'meow');
+    else if (action === 'purr360' || action === 'roll') this.play(action);
   }
 
   play(name: keyof typeof cues) {

@@ -4,24 +4,24 @@ import { DemoChoice, DemoCodeAction } from '../demo-ui/DemoChrome';
 import { DemoDialog } from '../demo-ui/DemoDialog';
 import { CodeView } from '../components/CodeView';
 import { directions, displayName } from './labels';
-import { black, CooperAnimation, type Coat, type CursorMode, type Selection } from '@johnson7543/cooper';
+import { actions, black, CooperAnimation, type Coat, type CursorMode, type Selection } from '@johnson7543/cooper';
 import { downloadModule, downloadPackage, downloadStrips } from './download';
 
 interface ExportProps {
   coat: Coat;
   selection: Selection;
-  inspect: boolean;
   cursor?: { size: number; mode: CursorMode };
   bones: boolean;
+  shadow: boolean;
   onClose: () => void;
 }
 
-function reactSnippet({ selection, coat, inspect, bones, cursor }: ExportProps) {
-  const component = cursor ? 'CooperProvider' : inspect ? 'CooperAnimation' : 'Cooper';
+function reactSnippet({ selection, coat, bones, cursor, shadow }: ExportProps) {
+  const component = cursor ? 'CooperProvider' : 'CooperAnimation';
   const props = [
-    cursor && `mode="${cursor.mode}" size={${cursor.size}}`,
-    inspect && `action="${selection.clip}"`, inspect && `direction={${selection.dir}}`,
-    coat !== black && 'coat="cocoa"', bones && 'bones',
+    cursor ? `mode="${cursor.mode}" size={${cursor.size}}` : `action="${selection.clip}" direction={${selection.dir}}`,
+    !cursor && !actions[selection.clip].loop && 'loop={false}',
+    coat !== black && 'coat="cocoa"', bones && 'bones', shadow && 'shadow',
   ].filter(Boolean);
   const element = [component, ...props].join(' ');
   if (cursor) return `// npm install ./cooper.tgz
@@ -50,7 +50,7 @@ const formats = {
 } as const;
 type Format = keyof typeof formats;
 
-function snippet({ selection: { clip, dir }, coat, cursor, bones }: ExportProps) {
+function snippet({ selection: { clip, dir }, coat, cursor, bones, shadow }: ExportProps) {
   const palette = coat === black ? 'black' : 'cocoa';
   if (cursor) return `import { mountCooperCursor, ${palette} } from "./cooper.js";
 
@@ -59,26 +59,19 @@ const cursor = mountCooperCursor({
 });
 
 // Call cursor.destroy() when leaving the page.`;
-  return `import { mountCooper, ${palette} } from "./cooper.js";
+  return `import { mountCooperAnimation, ${palette} } from "./cooper.js";
 
 const canvas = document.createElement("canvas");
-canvas.style.width = "100%";
-canvas.style.height = "420px";
+canvas.style.width = "400px";
+canvas.style.aspectRatio = "20 / 19";
 document.body.append(canvas);
 
-const pet = mountCooper(canvas, { coat: ${palette} });
-pet.command("${clip}");
+const player = mountCooperAnimation(canvas, {
+  action: "${clip}", direction: ${dir}, coat: ${palette},
+  loop: ${actions[clip].loop}, bones: ${bones}, shadow: ${shadow}
+});
 
-// For a custom scene use the same renderer
-// inside your existing animation loop.
-// import { drawCooper } from "./cooper.js";
-// drawCooper(ctx, {
-//   action: "${clip}", direction: ${dir},
-//   time: performance.now() / 1000,
-//   x: 160, y: 150, size: 280, coat: ${palette}
-// });
-
-// Call pet.destroy() when leaving the page.`;
+// Call player.destroy() when leaving the page.`;
 }
 
 export function ExportDialog(props: ExportProps) {

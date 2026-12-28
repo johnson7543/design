@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
-import { CircleDot, MousePointer2, Scaling } from 'lucide-react';
-import { actions, CooperAnimation, CooperProvider, useCooper,
+import { CircleDot, MousePointer2, RotateCcw } from 'lucide-react';
+import { actions, CooperAnimation, CooperProvider, CooperWatcher, useCooper,
+  defaultCursorSize, minCursorSize, maxCursorSize,
   type Action, type CursorMode, type PetPose } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
 import { Preview } from './Preview';
-import { WatchingCooper } from './WatchingCooper';
 import type { ViewProps } from './Playground';
 
 const tricks = [
@@ -12,6 +12,8 @@ const tricks = [
 ] as const;
 
 type CursorProps = ViewProps & {
+  clip: Action;
+  onClip: (action: Action) => void;
   mode: CursorMode;
   size: number;
   onSize: (size: number) => void;
@@ -37,20 +39,19 @@ export function CursorDemo(props: CursorProps) {
   </CooperProvider>;
 }
 
-function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onSize, onMode, meowRef, live, audio }:
+function CursorControls({ menu, coat, bones, reduced, paused, clip, onClip, onSize, onMode, meowRef, live, audio }:
   CursorProps & { live: Action | null }) {
-  const { command, mode } = useCooper();
-  const [clip, setClip] = useState<Action>('idle');
+  const { command, mode, size } = useCooper();
+  const percent = Math.round(100*size/defaultCursorSize);
   const choose = useCallback((action: Action) => {
-    setClip(action);
+    onClip(action);
     command(action);
-    if (!live && action === 'meow') {
+    if (!live) {
       audio.unlock();
-      audio.play(audio.level < 40 ? 'soft' : 'meow');
+      audio.playAction(action);
     }
-  }, [command, live, audio]);
+  }, [onClip, command, live, audio]);
   useImperativeHandle(meowRef, () => () => choose('meow'), [choose]);
-  useEffect(() => onStrip({ clip, dir: 0 }), [clip, onStrip]);
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (paused || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
@@ -64,17 +65,15 @@ function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onS
 
   return <>
     <div className="cooper-scene cooper-cursor-stage">
-      <WatchingCooper coat={coat} bones={bones} reduced={reduced} paused={paused} />
-      {!live && <div className="cooper-cursor-preview" data-mode={mode}
-        style={{ '--cooper-preview-scale': size/256 } as CSSProperties}>
-        {mode === 'beside' && <MousePointer2 size={20} aria-hidden="true" />}
-        <CooperAnimation action={clip} coat={coat} bones={bones} paused={paused}
-          time={reduced ? actions[clip].duration*.4 : undefined} />
-      </div>}
+      <CooperWatcher coat={coat} bones={bones} paused={paused} />
+      {!live && <CooperAnimation className="cooper-cursor-preview" cursorMode={mode}
+        style={{ width: size, '--cooper-size-ratio': size/maxCursorSize } as CSSProperties}
+        action={clip} coat={coat} bones={bones} paused={paused} shadow
+        time={reduced && clip !== 'idle' ? actions[clip].duration*.4 : undefined} />}
     </div>
     <DemoControls>
       <p className="cooper-hint"><MousePointer2 size={15} aria-hidden="true" />
-        {reduced ? 'Reduced motion keeps your system cursor.' : !live ? 'Move a mouse to try the live cursor.'
+        {reduced ? 'Reduced motion keeps your system cursor.' : !live ? 'Move a mouse or try an action below.'
           : 'Cooper watches your pointer. Click to swat, drag to hold or scroll to roll.'}
       </p>
       <DemoPanel>
@@ -88,16 +87,20 @@ function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onS
               <MousePointer2 size={15} />Beside cursor
             </DemoChoice>
           </div>
-          <label className="cooper-size" title="Cursor size in pixels">
-            <span>Size (px)</span>
-            <span className="transition-speed-control">
-              <Scaling size={15} className="transition-speed-icon" aria-hidden="true" />
-              <input className="transition-speed-slider" type="range" min="40" max="256" step="4"
-                aria-label="Cursor size" aria-valuetext={size + ' pixels'} value={size}
+          <div className="cooper-size">
+            <label className="transition-speed-control">
+              <span>Size</span>
+              <input className="transition-speed-slider" type="range" min={minCursorSize} max={maxCursorSize} step={4}
+                aria-label="Cursor size" aria-valuetext={size + ' pixels, ' + percent + '%'} value={size}
                 onChange={event => onSize(event.currentTarget.valueAsNumber)} />
-              <output className="transition-speed-value">{size}</output>
-            </span>
-          </label>
+              <output><strong>{size} px</strong><span>{percent}%</span></output>
+            </label>
+            <button type="button" className="drawer-icon-btn" aria-label="Reset cursor size"
+              title={`Reset to ${defaultCursorSize} px (100%)`} disabled={size === defaultCursorSize}
+              onClick={() => onSize(defaultCursorSize)}>
+              <RotateCcw size={16} />
+            </button>
+          </div>
         </div>
         <div className="season-tabs" role="group" aria-label="Cursor actions">
           {tricks.map(([id, label]) => (

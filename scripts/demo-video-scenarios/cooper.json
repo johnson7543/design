@@ -2,10 +2,11 @@
   "version": 1,
   "id": "cooper",
   "product": "Cooper",
-  "description": "Play with Cooper. Show the two-paw leap, meow, roll and purring spin. Frame Cooper and the yarn on the Spring stage with the controls outside the crop.",
-  "route": "/cooper",
+  "description": "Show the two-paw leap, meow, roll and purring spin from the stationary Playground. Center Cooper on the Spring stage with the controls outside the crop.",
+  "route": "/cooper#playground",
   "windowTitle": "Cooper — Design",
-  "readySelector": "canvas.cooper-play[data-clip]",
+  "readySelector": "canvas.cooper-preview[data-clip]",
+  "recordingCss": ".cooper-cell { width: 340px; } .cooper-inspect > p { visibility: hidden; }",
   "settleMs": 410,
   "viewport": {
     "width": 576,
@@ -30,7 +31,7 @@
       "width": 324,
       "height": 576,
       "x": 126,
-      "y": 136
+      "y": 80
     }
   },
   "quality": {
@@ -117,10 +118,10 @@
   },
   "assertions": [
     {
-      "selector": ".cooper-play",
+      "selector": ".cooper-preview",
       "attribute": {
         "name": "data-clip",
-        "value": "idle"
+        "value": "pawLeft"
       }
     }
   ]

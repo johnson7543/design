@@ -1,6 +1,6 @@
 import { drawCooper } from './canvas/draw.js';
 import { span as cellSpan } from './canvas/contours.js';
-import { ellipse, fill, gold, ink, paper } from './canvas/ink.js';
+import { ellipse, fill, gold, ink, paper, stroke } from './canvas/ink.js';
 import { actions, blendPose, clamp, heldStretchTime, mix, mixAngle, pawContact, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import type { Coat } from './canvas/rig.js';
@@ -9,7 +9,29 @@ import { distance, pawFor, rest, ShakeDetector, wheelAmount, WheelRoll, type Poi
 import styles from './cursor.css?inline';
 
 export type CursorMode = 'replace' | 'beside';
+export const minCursorSize = 32;
 export const defaultCursorSize = 144;
+export const maxCursorSize = 256;
+
+export function resolveCursorSize(size?: number) {
+  return Math.round(clamp(size || defaultCursorSize, minCursorSize, maxCursorSize));
+}
+
+// The live cursor and the stationary preview share the same hotspot in CSS pixels.
+export function drawCursorPoint(ctx: CanvasRenderingContext2D, clickable = false) {
+  const radius = clickable ? 6.5 : 5;
+  fill(ctx, ellipse(0, 0, radius), paper);
+  fill(ctx, ellipse(0, 0, radius-1.2), ink);
+  fill(ctx, ellipse(0, 0, radius-2.8), gold);
+}
+
+// Only the stationary preview needs a stand-in for the native pointer.
+export function drawPreviewPointer(ctx: CanvasRenderingContext2D) {
+  const arrow = new Path2D('M0 0 L2 16 L6 12 L9 18 L12 16 L9 10 L15 10 Z');
+  ctx.lineJoin = 'round';
+  stroke(ctx, arrow, paper, 2.5);
+  fill(ctx, arrow, ink);
+}
 
 export interface CursorOptions {
   /** Replace the pointer with a gold point or keep it visible beside Cooper. */
@@ -74,7 +96,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   const resting = () => clip === 'sleep' || clip === 'lieDown';
 
   function resize() {
-    const next = Math.round(clamp(options.size || defaultCursorSize, 32, 256));
+    const next = resolveCursorSize(options.size);
     const half = next + (beside ? pointerClearance : 0);
     if (extent === half && size === next && ratio === window.devicePixelRatio) return;
     size = next;
@@ -90,8 +112,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   function show(action: Action, restart = false) {
     if (clip === action && !restart) return;
     if (clip === 'purr360' || clip === 'meow' || clip === 'roll') options.audio?.stop();
-    if (action === 'purr360' || action === 'roll') options.audio?.play(action);
-    if (action === 'meow') options.audio?.play(options.audio.level < 40 ? 'soft' : 'meow');
+    options.audio?.playAction(action);
     if (action === 'lieDown' || action === 'sleep' && !resting()) nap = { x, y };
     if (action !== 'wake') fastWake = false;
     hit = false;
@@ -186,10 +207,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     options.onPose?.(pose);
     if (beside) return;
     // Center the small, high-contrast point on the browser's exact hit coordinates.
-    const radius = clickable ? 6.5 : 5;
-    fill(ctx, ellipse(0, 0, radius), paper);
-    fill(ctx, ellipse(0, 0, radius-1.2), ink);
-    fill(ctx, ellipse(0, 0, radius-2.8), gold);
+    drawCursorPoint(ctx, clickable);
   }
 
   function hide() {

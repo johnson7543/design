@@ -20,6 +20,10 @@ export const black: Coat = {
 export const cocoa: Coat = { ...black, fur: '#3f352b', rim: '#c6ae8da6', eye: '#88eeff',
   lid: '#eed883' };
 
+export function palette(coat: 'black' | 'cocoa' | Coat) {
+  return coat === 'black' ? black : coat === 'cocoa' ? cocoa : coat;
+}
+
 const { cos, sin, hypot, sqrt } = Math;
 const add = (a: Vec, b: Vec): Vec => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
 const scale = (a: Vec, k: number): Vec => [a[0]*k, a[1]*k, a[2]*k];

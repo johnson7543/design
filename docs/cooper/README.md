@@ -1,7 +1,7 @@
 # Cooper
 
-Cooper is a black cat drawn in real time with Canvas 2D. The [Playground,
-Cursor and Inspector views](../../src/cooper/CooperPage.tsx) at `/cooper` share a procedural
+Cooper is a black cat drawn in real time with Canvas 2D. The [Cursor and
+Playground views](../../src/cooper/CooperPage.tsx) at `/cooper` share a procedural
 rig with 16 actions, continuous rotation and eight compass presets. The seven
 local photos inform Cooper's proportions and expressions. The
 [Cat Cursor website](https://www.catcursor.space/) and its
@@ -22,10 +22,13 @@ download `cooper.tgz`. With the archive in the consuming project's root, run
 `npm install ./cooper.tgz`. The workspace builds the same file with
 `npm run pack:cooper` in `artifacts/cooper/dist/`.
 
-Choose **Cursor** to try Cooper across the page. **Replace cursor** uses
+The demo opens in **Cursor**. **Replace cursor** uses
 Cooper and a gold click point. **Beside cursor** keeps your usual pointer
-and places Cooper next to it. The cursor starts at 144 px. A second Cooper
-sits in the center of the demo and watches the pointer in both modes.
+and places Cooper next to it. The size control shows the cursor width in CSS
+pixels and a percentage of the 144 px default. Drag from 32 to 256 px or
+select Reset to return to 100%. The React and JavaScript examples use the selected
+pixel value. The package's `CooperWatcher` sits in the center of the demo and
+watches the pointer independently of the cursor size and mode.
 Drag to hold, scroll down to roll forward, scroll up to roll backward or
 shake the pointer gently to purr. Wrap the app once, above its routes,
 to keep the cursor active during navigation.
@@ -48,12 +51,17 @@ Mark a subtree with `data-cooper-cursor="native"` for its own pointer.
 The [package README](../../packages/cooper/README.md) lists pointer exceptions
 and includes a complete example of using the hook.
 
-The playground uses `Cooper` for live input. Inspector uses
-`CooperAnimation` to drive each pose from an action, direction and time.
-The React and JavaScript examples reflect the view, cursor mode, size, coat
-and skeleton toggle.
-The [consumer example](../../examples/cooper-consumer/App.tsx) uses all
-three components without the Design app's styles or controls.
+Select **Playground** or open `/cooper#playground` to keep Cooper centered.
+Pick an action and an arrow on the compass. Even Walk and Run play in place.
+Select the same action again to replay it. **Frames** opens the filmstrip
+for stepping through poses. **Bounds** marks the drawing cell and its anchor.
+The React and JavaScript examples use `CooperAnimation` and `mountCooperAnimation`
+with the selected action, direction, coat, skeleton and shadow settings.
+
+The separate `Cooper` component still provides a pointer-following cat and
+draggable yarn for apps that want an interactive canvas.
+The [consumer example](../../examples/cooper-consumer/App.tsx) uses these
+components without the Design app's styles or controls.
 
 ## Use Cooper without React
 
@@ -108,7 +116,7 @@ function drawPet(ctx, seconds) {
 | Facing | Down | Down right | Right | Up right | Up | Up left | Left | Down left |
 
 Fractional directions interpolate between presets. The `actions` export
-records duration, loop mode and Inspector sample count. One-shot clips hold
+records duration, loop mode and filmstrip sample count. One-shot clips hold
 their final pose in the drawing API. The interactive player returns to idle
 or sleep. To direct a custom transition, use `samplePose` for each action,
 call `blendPose` with a fraction from zero to one and pass the result as
@@ -121,6 +129,7 @@ call `blendPose` with a fraction from zero to one and pass the result as
 | React components | [Public exports](../../packages/cooper/src/index.ts), [Cooper and CooperAnimation](../../packages/cooper/src/Cooper.tsx), [package builder](../../scripts/cooper/pack.mjs) |
 | App cursor | [Pointer tracking and drawing](../../packages/cooper/src/cursor.ts), [React context](../../packages/cooper/src/useCooper.ts), [demo](../../src/cooper/CursorDemo.tsx) |
 | Browser API | [Module entry](../../packages/cooper/src/browser.ts), [standalone build](../../scripts/cooper/module.mjs), [offline build](../../scripts/cooper/bundle.mjs) |
+| Stationary animation and strip rendering | [Shared player](../../packages/cooper/src/animation.ts) and [seated watcher](../../packages/cooper/src/CooperWatcher.tsx) |
 | Motion and transitions | [Action sampling](../../packages/cooper/src/canvas/motion.ts), [player](../../packages/cooper/src/play.ts) |
 | Skeleton, camera and coat presets | [Kinematics](../../packages/cooper/src/canvas/rig.ts) |
 | Ellipsoid projection, blending and visibility | [Surface](../../packages/cooper/src/canvas/surface.ts), [Marching Squares](../../packages/cooper/src/canvas/contours.ts) |
@@ -129,6 +138,11 @@ call `blendPose` with a fraction from zero to one and pass the result as
 | Demo and shared controls | [Cooper components](../../src/cooper), [Cooper CSS](../../src/cooper/cooper.css), [shared standard](../global-standards/demo-ui.md) |
 | Optional PNG output | [Downloads](../../src/cooper/download.ts) |
 
+Both the hosted and offline demos consume the public `@johnson7543/cooper`
+exports. Keep layout, control state, file packaging and labels in the demo.
+The package owns pointer tracking, playback timing, sound cues, markers,
+drawing and transparent strip rendering.
+
 The camera looks down 22 degrees. The local axes are X across, Y up and Z
 forward. The solver computes 35 joints, including the ears, four two-bone
 limbs, toes and a ten-point tail. The drawing pass projects the ellipsoids,
@@ -136,8 +150,8 @@ merges their distance fields, traces the outline and tests overlap depth
 before adding creases and facial features. The page, module and offline
 build require no image assets, skeleton files, Blender or Python.
 
-Press **B** or select **Show bones**. In Inspector, choose Walk and Right,
-then step through the thumbnails to see the knee and toe positions. PNGs
+Press **B** or select **Show bones**. In Playground, choose Walk, Right
+and Frames, then step through the thumbnails to see the knee and toe positions. PNGs
 are generated only when a strip download is requested. Each ZIP contains
 a manifest and clean transparent strips with the selected coat. The full
 set has 128 strips and 3,568 samples. Each row fits within 8,192 pixels.

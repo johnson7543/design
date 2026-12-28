@@ -17,7 +17,7 @@ Two hollow gold rings are the only marks on the resting face. Use curved
 lids for blinks, purrs and sleep. Show the mouth, tongue and two upper fangs
 only during a meow or a waking yawn. Keep the rings readable at cursor size.
 
-Turn continuously in the playground. Use the same rig at all eight compass
+Turn continuously on the live cursor. Use the same rig at all eight compass
 angles to preserve the asymmetric tail and paw movements. At rest and at
 a walk, carry the tail high with a soft hook that sweeps behind the ears
 in front view. Trail it low in a run and curl it along the floor when seated.
@@ -35,34 +35,41 @@ Leave room for the full reach of each effect, including the side angles.
 
 ## Layout and responsive behavior
 
-Use the [shared demo layout](../global-standards/demo-ui.md). Keep the header
-and playground controls outside the pointer surface. Use the same Spring
-sky and radial gradient as Pullground Classic for Playground and Cursor.
-Center Cooper with the yarn to the right. Draw both and their shadows on
-the transparent canvas. Keep shadows, props and the background out of the
-transparent strip downloads. Place the twelve illustrated
-actions below the mode switch, coat control and Export in four columns. Use three
-columns at 640 px and below. At heights up to 500 px let actions scroll in
-a single row to leave room for the cat.
+Use the [shared demo layout](../global-standards/demo-ui.md). The hosted
+and offline demos open in **Cursor**. Keep the two view choices, **Cursor**
+and **Playground**, on the left of the first row with coat and Export on
+the right. Use the same Spring sky and radial gradient as Pullground Classic.
 
-In Cursor, keep a separate [seated Cooper](../../src/cooper/WatchingCooper.tsx)
+In Cursor, keep a separate [seated Cooper](../../packages/cooper/src/CooperWatcher.tsx)
 in the center of the stage. Turn the head toward the pointer, letting the
 shoulders follow. Keep the cat seated through cursor actions. Share the
 coat and skeleton settings. Freeze the pose for reduced motion and Export.
-Place **Replace cursor**, **Beside cursor** and the size slider above the
-four actions in the shared panel. Start the cursor at 144 px and let the
-slider adjust just the cursor from 40 to 256 px. At 640 px and below the
-slider gets its own row.
-The live pointer can cross the header, stage and panel. For touch, keyboard
-and reduced motion, show a smaller sample with a point or arrow at the
-lower right of the seated cat. Below 420 px, shorten
-Playground to Play and omit the view icons. At heights up to 370 px,
-let the cursor preview and panel scroll together.
+Place **Replace cursor** and **Beside cursor** above the size control
+and the four actions. Give the slider a full row, with the pixel value,
+percentage and a reset button. Use the package limits of 32 and 256 CSS
+pixels. The default of 144 px represents 100%. Round the displayed
+percentage only. Reset is disabled at the default. Keep the seated Cooper
+at the same size. Short landscape layouts can place mode and size side by
+side and scroll the panel while the stage stays visible.
 
-The inspector fits the preview above the horizontal filmstrip and lower panel.
-At 640 px and below use compact controls and a smaller strip. Below 380 px
-keep the labels and omit optional choice icons. At heights up to 500 px the
-inspector scrolls vertically. Only the filmstrip scrolls horizontally.
+The live pointer can cross the header, stage and panel. For touch, keyboard,
+native controls and reduced motion, show the package's `CooperAnimation`
+with a point or arrow at the lower right of the seated cat. Fit this sample
+proportionally to the available space on small screens. Always supply the
+original pixel value to the live provider and export examples.
+
+In **Playground**, center a single fixed drawing cell above the controls.
+Show all 16 actions in four rows of four, followed by the eight-way compass
+on the left and playback controls on the right. Keep the direction independent
+of the action. On Spring, use contact shadows to ground the paws. Light,
+Dark and Checker show the unshaded cell. Keep the caption short and show
+the frame counter beside the timeline. The **Frames** toggle opens a
+horizontal strip above the panel. Keep shadows, guides and bones out of PNGs.
+
+Below 480 px, keep all action labels, hide their thumbnails and use the
+Frames and Bounds icons with accessible names. At short heights, prioritize
+the drawing over its caption and let the controls scroll within their rail.
+Keep the cat in view when scrolling to the compass.
 
 ## Component contracts
 
@@ -70,11 +77,11 @@ inspector scrolls vertically. Only the filmstrip scrolls horizontally.
 | --- | --- |
 | [React components](../../packages/cooper/src/Cooper.tsx) | The interactive canvas fills the host width and defaults to 360 px tall. Standalone animation uses a 20 by 19 cell. Both allow host sizing and preserve a transparent backdrop. Keep the Spring stage, controls and dialog in the demo. |
 | [App cursor](../../packages/cooper/src/cursor.ts) | Mount a single fixed, transparent canvas outside the app layout. In Replace mode let Cooper follow the gold point and strike it with the selected paw. Keep the point at the exact mouse coordinates and enlarge it over links and buttons. Beside mode leaves room for the native pointer. Keep Cooper in view near the viewport edges. |
-| [Playground](../../src/cooper/Playground.tsx) | Follow the pointer or touch drag in eight directions. Select the active action and switch Rest to Wake during a nap. Animate thumbnails on hover and keyboard focus. Show touch labels for coarse pointers. |
+| [Playground](../../src/cooper/Playground.tsx) | Play the chosen action in place. Mouse movement, clicks on the stage and touch drags leave the selection alone. Keep the action and direction when switching views. Animate thumbnails on hover or keyboard focus. |
 | [Drawing](../../packages/cooper/src/canvas/draw.ts) | Compute poses from time, project at 22 degrees and draw the merged silhouette, depth-tested creases, facial features and action effects. Scale the backing buffer with device pixel ratio. |
-| [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both modes. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
-| [Inspector](../../src/cooper/Inspector.tsx) | Choose an action, compass direction, speed and backdrop. Show the active thumbnail, frame counter, duration and drawing mode or joint count. Bounds marks the transparent cell and bottom-center anchor. |
-| [Preview](../../src/cooper/Preview.tsx) | Recompute each thumbnail and main preview with the same drawing function. The filmstrip represents fixed samples of a continuous animation. |
+| [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both views. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
+| [Playground inspection tools](../../src/cooper/Inspector.tsx) | Choose the direction, speed and backdrop. Show the active thumbnail, frame counter, duration and optional joint count. Bounds marks the transparent cell and bottom-center anchor. |
+| [Preview](../../src/cooper/Preview.tsx) | Use the package player for every preview and thumbnail. Keep cursor tracking, poses, timing and drawing inside the package. The filmstrip represents fixed samples of a continuous animation. |
 | [Export](../../src/cooper/ExportDialog.tsx) | Pause the underlying view. Open on React with an installable archive and an example for the current mode. Offer a standalone module under JavaScript. Use shared Copy and Wrap actions for both. Under PNG, preview the selected pose and offer a ZIP of its strip or all 128 views. |
 
 ## Interaction, accessibility, and motion
@@ -86,7 +93,7 @@ pointer and clears the gold point immediately, including under a stationary
 mouse. Keep the current animation and size while switching modes.
 Smooth the pointer speed and keep the stride in phase when switching between
 walking and running. Quicken the run as the pointer travels more body lengths
-per second, up to 4.6 strides per second. Keep the Inspector at 0.44 seconds
+per second, up to 4.6 strides per second. Keep the Playground run at 0.44 seconds
 per stride at 1×. Left, right and middle clicks swat with the corresponding
 paws. Hold a stretch during primary-button drags over five pixels and browser
 drag-and-drop. Keep the front paws extended while the head and tail move.
@@ -106,7 +113,18 @@ An explicit `data-cooper-cursor="native"` also preserves the host pointer.
 Hide the overlay on Tab, blur and document exit. Disable it
 during Export. Clean up cursor styling, animation and listeners on unmount.
 
-The following interaction table applies to the dedicated playground.
+In Playground, play the selected action with the chosen direction. Walk
+and Run animate in place. Selecting an action again replays it. Looping
+clips repeat. A one-shot holds its final frame. Press Play to restart.
+Changing direction preserves a manually paused frame. The strip and
+timeline pause on seek. Use the arrow keys in the strip to step between
+frames. The available speeds are ¼×, ½× and 1×. In reduced motion, show
+a representative pose on selection until the user presses Play.
+
+## Interactive package component
+
+The following table applies to the separate `Cooper` and `mountCooper`
+canvas with draggable yarn. The demo uses `CooperAnimation` for Playground.
 
 Use a clamped time step of at most 50 ms. Turn along the shortest arc and
 blend motion targets before solving the knees and elbows. Keep the tail above
@@ -118,9 +136,6 @@ head on the long reach and let the tail follow the hips with a delay.
 Render the face on the skull surface so the far eye disappears as Cooper
 turns away.
 
-Each gesture has a button in the action panel. Stretch is also available
-independently of the ball. The playground handles input within the page.
-
 | Action | Mouse or keyboard | Touch |
 | --- | --- | --- |
 | Walk and run | Move the pointer or focus the stage and press arrow keys. Distant targets trigger a run. | Drag one finger. |
@@ -128,14 +143,14 @@ independently of the ball. The playground handles input within the page.
 | Right paw | Right click or Ctrl-click | Hold for 480 ms or tap with two fingers |
 | Both paws | Middle click, Space or Enter on the stage | Tap with three fingers |
 | Drag yarn | Drag the ball to stretch, flick to release or click to bat it. | Drag, flick or tap the ball. |
-| Load | Press L to start or stop loading. It clears after four seconds. | Tap Load to toggle. |
+| Load | Focus the canvas and press L to toggle loading. It clears after four seconds. | Use a host control to trigger loading. |
 | Roll | Scroll down or right for a forward somersault, up or left for a backward one. Wheel speed controls playback. | Swipe with two fingers. |
-| Volume and meow | Select Volume to meow and reveal the slider. Use +, − or volume keys delivered by the browser. | Tap Meow or adjust the slider. |
+| Volume and meow | Use +, − or volume keys delivered by the browser. | Use a host control to trigger a meow. |
 | Purr | Shake the pointer gently back and forth. | Make gentle reversals with one finger. |
 | Dizzy tumble | Shake quickly with wider strokes. | Make fast, wide reversals. |
-| Rest and wake | Stay still or select Rest. Move to wake. | Tap Rest, then tap or drag to wake. |
+| Rest and wake | Stay still to rest. Move to wake. | Tap or drag to wake. |
 
-In the playground and on the live cursor Cooper faces forward after half a second, sits after one
+On the interactive canvas and the live cursor Cooper faces forward after half a second, sits after one
 second, starts lying down at 2.2 seconds and sleeps at the end of that action.
 Ignore cursor jitter under five pixels during a nap. A large move shortens
 the wake animation. During a full wake, yawn, stretch and shake the head
@@ -143,10 +158,9 @@ before standing still. Escape returns to idle.
 The speaker button and M mute or restore in-page sound. Unlock sound on
 user interaction and remember volume locally where storage is available.
 
-Press B to toggle bones. Stepping or scrubbing pauses playback. Preview at
-0.25×, 0.5× or 1×. Reduced motion keeps looping poses and thumbnails still,
-places Cooper directly by the target and suppresses automatic rest transitions
-and yarn inertia. Explicit actions and Inspector playback remain available.
+Press B to toggle bones. In reduced motion, the interactive canvas places
+Cooper directly by the target and suppresses automatic rest transitions
+and yarn inertia. Explicit actions remain available.
 
 ## Implementation checklist
 

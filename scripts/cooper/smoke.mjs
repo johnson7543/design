@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { unzipSync } from 'fflate';
 import puppeteer from 'puppeteer-core';
 import { preview } from 'vite';
+
+// The demo is a consumer. Keep the renderer, rig, input tracking and playback in the package.
+for (const file of await readdir('src/cooper')) {
+  if (!/\.tsx?$/.test(file)) continue;
+  const ui = await readFile('src/cooper/' + file, 'utf8');
+  assert.doesNotMatch(ui, /packages\/cooper\/|@johnson7543\/cooper\/|\.getContext\(|requestAnimationFrame\(|samplePose\(|<canvas\b/,
+    file + ' must use the public Cooper API');
+}
 
 const path = 'artifacts/cooper/dist/';
 const local = pathToFileURL(path + 'cooper.html').href;
@@ -59,16 +67,16 @@ try {
   const menuResults = () => page.evaluate(() => window.contextMenus.splice(0));
   const image = selector => page.$eval(selector, node => node.toDataURL());
   const frame = () => page.$eval('.cooper-preview', node => +node.dataset.frame);
-  const waitForClip = name => page.waitForSelector(`canvas.cooper-play[data-clip="${name}"]`, { timeout: 4000 });
+  const waitForClip = name => page.waitForSelector(`canvas.cooper-pet[data-clip="${name}"]`, { timeout: 4000 });
   const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
   const runAction = async (action, clip = action) => {
-    await page.click(`[data-action="${action}"]`);
+    await page.evaluate(action => window.pet.command(action), action);
     await waitForClip(clip);
   };
   async function shake(width, duration, count, cursor = false) {
     // Supply the same timed mouse trace irrespective of how fast CI paints.
     await page.evaluate(({ width, duration, count, cursor }) => {
-      const stage = document.querySelector(cursor ? '.cooper-cursor-stage' : '.cooper-play');
+      const stage = document.querySelector(cursor ? '.cooper-cursor-stage' : '.cooper-pet');
       stage.dispatchEvent(new PointerEvent(cursor ? 'pointerout' : 'pointerleave'));
       for (let i = 0; i <= count; i++) {
         const event = new PointerEvent('pointermove', {
@@ -82,18 +90,17 @@ try {
   async function load(url, width, height) {
     await page.setViewport({ width, height, deviceScaleFactor: 1, hasTouch: width <= 390 });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await waitForClip('idle');
-    await page.waitForFunction(() => {
-      const stage = document.querySelector('.cooper-play');
-      return stage.width === stage.clientWidth * devicePixelRatio;
-    });
+    await page.waitForSelector('.cooper-watcher[data-clip="sit"]');
+    assert.deepEqual(await page.$$eval('[aria-label="View"] button', buttons =>
+      buttons.map(button => [button.ariaLabel, button.ariaPressed])), [['Cursor', 'true'], ['Playground', 'false']]);
+    assert.equal(await page.$('.cooper-pet, .cooper-preview'), null);
     assert.equal(await page.$$eval('.cooper img', nodes => nodes.length),0);
     assert.equal(await page.title(), url === local ? 'Cooper — Canvas playground' : 'Cooper — Design');
   }
   async function fit() {
     const faults = await page.evaluate(() => {
       const root = document.querySelector('.cooper');
-      const list = [...root.querySelectorAll('.customizer-card button, select, input[type=range], .cooper-preview, .cooper-play, .cooper-watcher, .cooper-cursor-preview')];
+      const list = [...root.querySelectorAll('.customizer-card button, select, input[type=range], .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
       const failures = list.filter(element => {
         const b = element.getBoundingClientRect();
         return b.left < -1 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight;
@@ -104,29 +111,34 @@ try {
     assert.deepEqual(faults, []);
   }
 
-  await load(origin + '/cooper', 1440, 900);
-  await fit();
-  const background = () => page.$eval('.cooper', node => getComputedStyle(node).backgroundImage);
-  const spring = await background();
-  assert.match(spring, /radial-gradient\(circle at 50% 30%/);
+  // The pointer-following pet and yarn remain part of the downloadable module.
+  // Exercise them separately from the stationary preview in the demo.
+  async function mountPlayer(width, height) {
+    await page.setViewport({ width, height, hasTouch: width < 400 });
+    await page.goto('data:text/html,<body style="margin:0"><canvas class="cooper-pet" style="display:block;width:100vw;height:100vh"></canvas>');
+    await page.evaluate(async source => {
+      const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+      const { mountCooper } = await import(url);
+      URL.revokeObjectURL(url);
+      window.pet = mountCooper(document.querySelector('canvas'));
+    }, source);
+    await waitForClip('idle');
+  }
+  await mountPlayer(1440, 900);
   await page.mouse.move(1330, 505);
   await waitForClip('run');
   await waitForClip('walk');
   await waitForClip('idle');
-  await click('Show bones');
-  await page.waitForSelector('.cooper-play[data-bones=true]');
-  await page.keyboard.press('b');
-  await page.waitForSelector('.cooper-play[data-bones=false]');
   for (const [button, clip] of [['left', 'pawLeft'], ['right', 'pawRight'], ['middle', 'pawBoth']]) {
     await page.mouse.click(1230, 510, { button });
     await waitForClip(clip);
   }
-  assert.deepEqual(await menuResults(), [true], 'Right-click opened the menu in Playground');
+  assert.deepEqual(await menuResults(), [true], 'Right-click opened the menu on the interactive pet');
   await page.keyboard.down('Control');
   await page.mouse.click(1140, 480);
   await page.keyboard.up('Control');
   await waitForClip('pawRight');
-  await page.focus('.cooper-play');
+  await page.focus('.cooper-pet');
   await page.keyboard.press('Space');
   await waitForClip('pawBoth');
   await page.keyboard.press('l');
@@ -134,21 +146,13 @@ try {
   await page.keyboard.press('l');
   await waitForClip('idle');
   await runAction('loading');
-  await page.waitForSelector('canvas.cooper-play[data-clip="idle"]', { timeout: 8000 });
+  await page.waitForSelector('canvas.cooper-pet[data-clip="idle"]', { timeout: 8000 });
   await page.mouse.move(1150, 480);
   await page.mouse.wheel({ deltaY: 120 });
   await waitForClip('roll');
   await page.keyboard.press('=');
   await waitForClip('meow');
   await page.waitForFunction(() => window.sounds.includes(0));
-  const level = () => page.$eval('[aria-label="Volume"]', slider => +slider.value);
-  const initial = await level();
-  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', code: 'AudioVolumeDown' })));
-  assert.equal(await level(), initial-5);
-  await page.keyboard.press('m');
-  await page.waitForSelector('[aria-label="Sound"][aria-pressed="false"]');
-  await page.keyboard.press('m');
-  await page.waitForSelector('[aria-label="Sound"][aria-pressed="true"]');
   await shake(60, 200, 3);
   await waitForClip('purr360');
   await page.waitForFunction(() => window.sounds.includes(1));
@@ -156,7 +160,7 @@ try {
   await shake(158, 65, 4);
   await waitForClip('spinFall');
   // Locate the ball by its red fill in the live Canvas, including its original stroke.
-  const ball = () => page.$eval('.cooper-play', node => {
+  const ball = () => page.$eval('.cooper-pet', node => {
     const b = node.getBoundingClientRect();
     const {width,height} = node;
     const pixels = node.getContext('2d').getImageData(0,0,width,height).data;
@@ -175,9 +179,9 @@ try {
   await page.mouse.down();
   await page.mouse.move(toy[0]-200, toy[1]-95, { steps: 5 });
   await waitForClip('stretch');
-  await page.waitForSelector('.cooper-play[data-holding]');
+  await page.waitForSelector('.cooper-pet[data-holding]');
   await page.mouse.up();
-  await page.waitForSelector('.cooper-play[data-holding]', { hidden: true });
+  await page.waitForSelector('.cooper-pet[data-holding]', { hidden: true });
   assert.ok((await ball())[0] < toy[0]-140);
   await runAction('walk');
   await runAction('yarn', 'stretch');
@@ -190,28 +194,48 @@ try {
   await waitForClip('sleep');
   await page.mouse.move(330, 425);
   await waitForClip('wake');
-  await runAction('loading');
-  await click('Export Cooper');
-  await page.waitForSelector('.demo-dialog-backdrop[open]');
-  await settle(100);
-  const paused = await image('.cooper-play');
-  await settle(250);
-  assert.ok(paused === await image('.cooper-play'), 'The stage kept animating under the dialog');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
-  await settle(250);
-  assert.ok(paused !== await image('.cooper-play'), 'The stage stayed paused after export');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await mountPlayer(390, 844);
+  await page.touchscreen.touchStart(160, 420);
+  await page.touchscreen.touchMove(360, 320);
+  await page.touchscreen.touchEnd();
+  await page.waitForFunction(() => document.querySelector('.cooper-pet').dataset.direction !== '1');
+  await page.touchscreen.tap(160, 420);
+  await waitForClip('pawLeft');
+  await page.touchscreen.touchStart(120, 250);
+  await waitForClip('pawRight');
+  await page.touchscreen.touchEnd();
+  const session = await page.createCDPSession();
+  const touch = (type, count, y = 235) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: Array.from({ length: count }, (_, id) => ({ id, x: 85+id*60, y })),
+  });
+  await touch('touchStart', 3);
+  await touch('touchEnd', 0);
+  await waitForClip('pawBoth');
+  await touch('touchStart', 2);
+  await touch('touchMove', 2, 300);
+  await touch('touchEnd', 0);
+  await waitForClip('roll');
+  await touch('touchStart', 2);
+  await touch('touchEnd', 0);
+  await waitForClip('pawRight');
+  await session.detach();
 
-  const cursorTab = '.design-type-tabs button:nth-child(2)';
-  await page.click(cursorTab);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await load(origin + '/cooper', 1440, 900);
+  await fit();
+  const background = () => page.$eval('.cooper', node => getComputedStyle(node).backgroundImage);
+  const spring = await background();
+  assert.match(spring, /radial-gradient\(circle at 50% 30%/);
   await page.mouse.move(620, 340);
   await page.waitForSelector('.cooper-cursor:not([hidden])');
   await fit();
   assert.equal(await background(), spring);
-  assert.equal(await page.$('.cooper-play'), null);
+  assert.equal(await page.$('.cooper-pet'), null);
   const modes = '[aria-label="Cursor mode"]';
   const cursorClip = clip => page.waitForSelector('.cooper-cursor:not([hidden])[data-clip="' + clip + '"]', { timeout: 5000 });
-  assert.deepEqual(await page.$eval('[aria-label="Cursor size"]', input => [input.valueAsNumber, +input.max]), [144, 256]);
+  assert.deepEqual(await page.$eval('[aria-label="Cursor size"]', input => [+input.min, input.valueAsNumber, +input.max]), [32, 144, 256]);
+  assert.equal(await page.$eval('[aria-label="Reset cursor size"]', b => b.disabled), true);
   // Check the rendered eyes. Movement direction alone would turn the head the wrong way on the return stroke.
   for (const [x, side] of [[1200, 1], [120, -1], [360, -1]]) {
     await page.mouse.move(x, 370);
@@ -250,6 +274,14 @@ try {
   }
   assert.equal(await page.$eval(modes + ' [aria-pressed="true"]', node => node.textContent), 'Replace cursor');
   await cursorGestures();
+  const level = () => page.$eval('[aria-label="Volume"]', slider => +slider.value);
+  const initial = await level();
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', code: 'AudioVolumeDown' })));
+  assert.equal(await level(), initial-5);
+  await page.keyboard.press('m');
+  await page.waitForSelector('[aria-label="Sound"][aria-pressed="false"]');
+  await page.keyboard.press('m');
+  await page.waitForSelector('[aria-label="Sound"][aria-pressed="true"]');
   await page.keyboard.press('l');
   await cursorClip('loading');
   await page.keyboard.press('Escape');
@@ -270,6 +302,17 @@ try {
   await page.waitForSelector('.cooper-cursor[data-clip="meow"]');
   await page.hover('[aria-label="Cursor size"]');
   await page.waitForSelector('.cooper-cursor[hidden]');
+  const originalCursor = await page.$('.cooper-cursor');
+  await page.focus('[aria-label="Cursor size"]');
+  for (const [key, size, percent] of [['Home', 32, 22], ['End', 256, 178]]) {
+    await page.keyboard.press(key);
+    assert.equal(await page.$eval('.cooper-size output', n => n.textContent), size + ' px' + percent + '%');
+    assert.equal(await page.$eval('.cooper-cursor-preview', n => n.clientWidth), size);
+    // Native sliders hide the overlay. Its backing canvas still resizes while hidden.
+    assert.equal(await originalCursor.evaluate(n => n.width), size*2);
+  }
+  await click('Reset cursor size');
+  assert.ok(await originalCursor.evaluate(n => n.isConnected && n.width === 288));
   await page.focus('[aria-label="Cursor size"]');
   await page.keyboard.press('ArrowRight');
   await click('Cocoa coat');
@@ -298,49 +341,49 @@ try {
   assert.match(await page.$eval('.share-code-view', node => node.textContent), /<CooperProvider mode="replace"/);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
-  await page.click('[aria-label="Playground"]');
-  await waitForClip('idle');
-  assert.equal(await page.$('.cooper-cursor, [data-cooper-cursor-active]'), null);
+  await click('Playground');
+  await page.waitForSelector('.cooper-preview[data-clip="idle"]');
+  assert.equal(await page.$('.cooper-cursor, [data-cooper-cursor-active], .cooper-pet, .cooper-watcher'), null);
+  const choose = async clip => {
+    await page.click(`[data-action="${clip}"]`);
+    await page.waitForSelector(`.cooper-preview[data-clip="${clip}"]`);
+  };
+  await choose('run');
+  await click('Right');
+  await click('Pause');
+  const fixed = await image('.cooper-preview');
+  await page.mouse.move(1200, 354);
+  await page.mouse.click(270, 310, { button: 'right' });
+  await page.mouse.wheel({ deltaY: 100 });
+  await settle(250);
+  assert.deepEqual(await menuResults(), [true]);
+  assert.ok(fixed === await image('.cooper-preview'), 'Pointer input changed the paused preview');
+  await page.waitForSelector('.cooper-preview[data-clip="run"][data-direction="2"]');
+  await click('Cursor');
+  await page.waitForSelector('.cooper-watcher');
+  assert.equal(await page.$eval('[aria-label="Cursor size"]', input => input.valueAsNumber), 148);
+  await click('Playground');
+  await page.waitForSelector('.cooper-preview[data-clip="run"][data-direction="2"]');
+  await click('Show bones');
+  await page.waitForSelector('.cooper-preview[data-bones=false]');
+  await page.keyboard.press('b');
+  await page.waitForSelector('.cooper-preview[data-bones=true]');
+  await choose('loading');
+  await click('Export Cooper');
+  await page.waitForSelector('.demo-dialog-backdrop[open]');
+  await settle(100);
+  const paused = await image('.cooper-preview');
+  await settle(250);
+  assert.ok(paused === await image('.cooper-preview'), 'The stage kept animating under the dialog');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
+  await settle(250);
+  assert.ok(paused !== await image('.cooper-preview'), 'The stage stayed paused after export');
 
   for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await load(origin + '/cooper', width, height);
     await fit();
-    const still = await image('.cooper-play');
-    await settle(250);
-    assert.ok(still === await image('.cooper-play'), 'Reduced motion has a moving idle pose');
-    await click('Cocoa coat');
-    await settle(120);
-    assert.ok(still !== await image('.cooper-play'), 'Coat did not change');
-    await click('Cocoa coat');
-    if (width === 390) {
-      await page.touchscreen.touchStart(160, 420);
-      await page.touchscreen.touchMove(360, 320);
-      await page.touchscreen.touchEnd();
-      await page.waitForFunction(() => document.querySelector('.cooper-play').dataset.direction !== '1');
-      await page.touchscreen.tap(160, 420);
-      await waitForClip('pawLeft');
-      await page.touchscreen.touchStart(120, 250);
-      await waitForClip('pawRight');
-      await page.touchscreen.touchEnd();
-      const session = await page.createCDPSession();
-      const touch = (type, count, y = 235) => session.send('Input.dispatchTouchEvent', {
-        type, touchPoints: Array.from({ length: count }, (_, id) => ({ id, x: 85+id*60, y })),
-      });
-      await touch('touchStart', 3);
-      await touch('touchEnd', 0);
-      await waitForClip('pawBoth');
-      await touch('touchStart', 2);
-      await touch('touchMove', 2, 300);
-      await touch('touchEnd', 0);
-      await waitForClip('roll');
-      await touch('touchStart', 2);
-      await touch('touchEnd', 0);
-      await waitForClip('pawRight');
-      await session.detach();
-    }
-    if (width <= 390) await page.tap(cursorTab);
-    else await page.click(cursorTab);
     await page.waitForSelector('.cooper-cursor-stage .cooper-animation');
     await page.waitForSelector('.cooper-cursor[hidden]');
     // A mounted canvas can still be blank. Compare two painted frames.
@@ -358,14 +401,72 @@ try {
     assert.ok(seated === await image('.cooper-watcher'), 'Reduced motion moved the seated Cooper');
     if (width <= 390) await page.tap(modes + ' button:last-child');
     else await page.click(modes + ' button:last-child');
-    await page.waitForSelector('.cooper-cursor-preview[data-mode="beside"] svg');
+    await page.waitForSelector('canvas.cooper-cursor-preview[data-mode="beside"]');
+    assert.ok(await page.$eval('.cooper-cursor-preview', n => {
+      const { data } = n.getContext('2d').getImageData(0, n.height*.7, n.width*.25, n.height*.3);
+      return data.some((c, i) => i%4 === 3 && c > 128);
+    }), 'The package preview did not draw the beside pointer');
     assert.equal(await page.$('[data-cooper-cursor-active]'), null);
     await fit();
-    await page.click('.design-type-tabs button:last-child');
+    if (width <= 390) await page.tap('[aria-label="Playground"]');
+    else await click('Playground');
+    await page.waitForSelector('.cooper-preview');
+    await fit();
+    const still = await image('.cooper-preview');
+    await settle(250);
+    assert.ok(still === await image('.cooper-preview'), 'Reduced motion has a moving idle pose');
+    await click('Cocoa coat');
+    await settle(120);
+    assert.ok(still !== await image('.cooper-preview'), 'Coat did not change');
+    await click('Cocoa coat');
+    const clips = await page.$$eval('[data-action]', nodes => nodes.map(node => node.dataset.action));
+    assert.equal(new Set(clips).size, 16);
+    const directions = '[aria-label="Direction"] button';
+    assert.equal(await page.$$eval(directions, nodes => nodes.length), 8);
+    if (width === 1440) {
+      for (const clip of clips) {
+        await choose(clip);
+        assert.equal(await page.$eval('[data-action][aria-pressed=true]', el => el.dataset.action), clip);
+      }
+      for (const label of await page.$$eval(directions, nodes => nodes.map(node => node.ariaLabel))) {
+        await click(label);
+        assert.ok(await page.$eval('.cooper-preview', (el, label) => el.ariaLabel.endsWith(', ' + label), label));
+      }
+    }
+    if (width === 390) {
+      // Check the hosted React view against the exact ESM download, at the same paused pose.
+      await page.evaluate(async code => {
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        const { mountCooperAnimation, sampleTime } = await import(url);
+        URL.revokeObjectURL(url);
+        const actual = document.querySelector('.cooper-preview');
+        const expected = document.createElement('canvas');
+        expected.style.cssText = `position:fixed;visibility:hidden;width:${actual.clientWidth}px;height:${actual.clientHeight}px`;
+        document.body.append(expected);
+        const player = mountCooperAnimation(expected, { shadow: true, paused: true });
+        for (const button of document.querySelectorAll('[data-action]')) {
+          button.click();
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          for (const arrow of document.querySelectorAll('[aria-label="Direction"] button')) {
+            arrow.click();
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const action = button.dataset.action;
+            const direction = Number(actual.dataset.direction);
+            const frame = Number(actual.dataset.frame);
+            player.configure({ action, direction, time: sampleTime(action, frame) });
+            if (actual.toDataURL() !== expected.toDataURL()) {
+              throw Error(`Demo differs from cooper.js for ${action}, ${arrow.ariaLabel}, frame ${frame}`);
+            }
+          }
+        }
+        player.destroy();
+        expected.remove();
+      }, source);
+    }
+    await choose('spinFall');
+    await click('Frames');
     await page.waitForSelector('.cooper-film');
     await fit();
-    assert.equal(await page.$$eval('[aria-label="Action"] option', nodes => nodes.length), 16);
-    await page.select('[aria-label="Action"]', 'spinFall');
     await click('Up left');
     await page.waitForSelector('.cooper-preview[data-direction="5"][data-clip="spinFall"]');
     const plain = await image('.cooper-preview');
@@ -374,6 +475,7 @@ try {
     assert.equal(await page.$$eval('.cooper-film canvas[data-bones=true]', nodes => nodes.length), 48);
     const before = await image('.cooper-preview');
     assert.ok(before !== plain, 'The bone overlay was blank');
+    await click('Frame 1');
     await click('Previous frame');
     assert.equal(await frame(), 47);
     await click('Next frame');
@@ -391,13 +493,13 @@ try {
     const stop = await frame();
     await settle(250);
     assert.equal(await frame(), stop);
-    await page.focus('input[type=range]');
+    await page.focus('[aria-label="Timeline"]');
     await page.keyboard.press('Home');
     assert.equal(await frame(), 0);
-    await page.click('[aria-label="Preview options"] button:nth-child(2)');
-    await page.click('[aria-label="Preview options"] button:last-child');
+    await page.select('[aria-label="Background"]', 'Dark');
+    await click('Bounds');
     await page.waitForSelector('[data-stage-tone="night"] [data-guides="true"]');
-    await page.click('[aria-label="Preview options"] button:nth-child(3)');
+    await page.select('[aria-label="Background"]', 'Checker');
     await page.waitForSelector('[data-view="Checker"]');
     await fit();
   }
@@ -408,8 +510,8 @@ try {
     await click('Show bones');
     await click('Export Cooper');
     const react = await page.$eval('.share-code-view', node => node.textContent);
-    assert.match(react, /import \{ Cooper \} from "@johnson7543\/cooper"/);
-    assert.match(react, /<Cooper bones \/>/);
+    assert.match(react, /import \{ CooperProvider \} from "@johnson7543\/cooper"/);
+    assert.match(react, /<CooperProvider mode="replace" size=\{144\} bones>/);
     await page.click('.cooper-downloads button');
     await page.waitForFunction(() => window.download?.size);
     const downloaded = await page.evaluate(async () => Array.from(new Uint8Array(await window.download.arrayBuffer())));
@@ -421,13 +523,17 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
   }
-  await page.click('.design-type-tabs button:last-child');
-  await page.select('[aria-label="Action"]', 'walk');
+  await click('Playground');
+  await choose('walk');
   await click('Right');
   await click('Cocoa coat');
   await click('Export Cooper');
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
-    /<CooperAnimation action="walk" direction=\{2\} coat="cocoa" bones \/>/);
+    /<CooperAnimation action="walk" direction=\{2\} coat="cocoa" bones shadow \/>/);
+  await page.click('[data-share-mode="javascript"]');
+  const animation = await page.$eval('.share-code-view', node => node.textContent);
+  assert.match(animation, /mountCooperAnimation\(canvas, \{\s*action: "walk", direction: 2, coat: cocoa/);
+  assert.doesNotMatch(animation, /requestAnimationFrame|mountCooper\(/);
   await page.click('[data-share-mode="png"]');
   await page.waitForSelector('.cooper-export-pose canvas[data-direction="2"][data-clip="walk"]');
   await page.click('.cooper-downloads button:first-child');

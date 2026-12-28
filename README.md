@@ -13,8 +13,8 @@ Try [Design QR](https://design.johnson7543.com/qr) to turn a URL into a seasonal
 Try [Pullground](https://design.johnson7543.com/pullground) for playful pull
 gestures with basketball, darts, bowling, and stone skipping.
 
-Open Cooper at `/cooper` to try an animated cat cursor, play with yarn,
-inspect the animation rig and export a working React example.
+Open Cooper at `/cooper` to try an animated cat cursor. Switch to Playground
+to preview 16 actions in eight directions, inspect the rig and export a React example.
 
 ## Run the app locally
 

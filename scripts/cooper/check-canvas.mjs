@@ -13,7 +13,7 @@ try {
   await page.setViewport({ width: 640, height: 480, deviceScaleFactor: 2 });
   const result = await page.evaluate(async code => {
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, mountCooper, mountCooperCursor } = await import(url);
+    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, mountCooper, mountCooperAnimation, mountCooperCursor } = await import(url);
     URL.revokeObjectURL(url);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -128,6 +128,25 @@ try {
     if (bare.clientWidth !== 300 || bare.width !== 600) throw Error('Intrinsic canvas resized repeatedly');
     minimal.destroy();
     if (bare.width !== 300 || bare.style.width) throw Error('Canvas size was not restored');
+    let lastFrame, finished;
+    const animation = mountCooperAnimation(bare, { action: 'pawBoth', direction: 3, paused: true,
+      loop: false, onFrame(index, done) { lastFrame = index; finished = done; } });
+    animation.seek(5);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (bare.clientWidth !== 300 || bare.width !== 600 || lastFrame !== 5 || finished) {
+      throw Error('The stationary player lost its drawing size or paused frame');
+    }
+    const expected = document.createElement('canvas');
+    expected.width = bare.width;
+    expected.height = bare.height;
+    drawCooper(expected.getContext('2d'), { action: 'pawBoth', direction: 3, time: sampleTime('pawBoth', 5) });
+    if (expected.toDataURL() !== bare.toDataURL()) throw Error('Frame seek and direct drawing disagree');
+    animation.seek(actions.pawBoth.frames - 1);
+    if (!finished) throw Error('A one-shot did not end on the last sample');
+    animation.configure({ action: 'run', loop: true, paused: false, speed: 0.5 });
+    if (finished || lastFrame !== 0) throw Error('Action switch kept the previous timeline');
+    animation.destroy();
+    if (bare.width !== 300 || bare.style.width) throw Error('Animation size was not restored');
     bare.remove();
     let mirrored;
     const cursor = mountCooperCursor({ size: 64, onPose: pose => { mirrored = pose; } });

@@ -61,7 +61,40 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 | `onPose` | Receive a `PetPose` on each painted frame, or `null` when hidden. Draw it on a second canvas with `drawCooper(ctx, { pose })`. |
 | `reducedMotion` | Use the native cursor when true. Defaults to the system setting. |
 
-`useCooper()` returns the provider's `mode`, `enabled` setting and a `command(action)` function. Commands affect the visible cursor. Pointer movement and animation frames stay outside React state.
+`useCooper()` returns the provider's `mode`, resolved `size`, `enabled` setting and a `command(action)` function. Commands affect the visible cursor. Pointer movement and animation frames stay outside React state.
+
+Change `size` at runtime to resize the current cursor. The package adjusts
+the canvas resolution for the display density. Pass CSS pixels directly.
+For percentage controls, multiply `defaultCursorSize` by the desired
+fraction. Keep the pixel value as the source of truth when rounding labels.
+The demo uses the following public APIs for the size slider and the separate
+seated cat. The watcher also works outside a provider.
+
+```tsx
+import { useState } from 'react';
+import { CooperProvider, CooperWatcher, defaultCursorSize,
+  minCursorSize, maxCursorSize } from '@johnson7543/cooper';
+
+export function CursorSettings() {
+  const [size, setSize] = useState(defaultCursorSize);
+  return (
+    <CooperProvider size={size}>
+      <CooperWatcher style={{ width: 320 }} />
+      <label>
+        Cursor size
+        <input type="range" min={minCursorSize} max={maxCursorSize}
+          value={size} onChange={event => setSize(event.currentTarget.valueAsNumber)} />
+        {size} px ({Math.round(100 * size / defaultCursorSize)}%)
+      </label>
+      <button onClick={() => setSize(defaultCursorSize)}>Reset</button>
+    </CooperProvider>
+  );
+}
+```
+
+`CooperWatcher` follows the pointer with its head and shoulders. It accepts
+`coat`, `bones`, `paused`, `reducedMotion` and canvas attributes. Use
+`useCooperReducedMotion()` to respect the same preference in custom controls.
 
 Cooper covers the current document, including controls rendered through portals. Touch and pen input, forced colors, form fields, editable content, native dialogs, embedded frames, specialized CSS cursors and dedicated Cooper playgrounds retain their own behavior. Add `data-cooper-cursor="native"` to any element to opt its subtree out. The app's cursor is restored when the provider unmounts.
 
@@ -105,7 +138,7 @@ export function Companion() {
 | `globalKeys` | Default false. Opt in to page-wide L and Escape shortcuts for a dedicated playground. |
 | `audio` | Optional shared `CooperAudio` for custom controls. The owner closes a shared instance. |
 
-Both components accept `className`, `style` and standard canvas accessibility attributes. Size the canvas with CSS. Keep the interactive area separate from scrolling content since it handles touch drags and wheel input. Audio starts after user input.
+The canvas components accept `className`, `style` and standard canvas accessibility attributes. Size the canvas with CSS. Keep the interactive area separate from scrolling content since it handles touch drags and wheel input. Audio starts after user input.
 
 Move to walk or run. Click, right-click or middle-click to use one or both paws. Drag the yarn, scroll to roll, or shake the pointer. On touch, use tap, long press, three-finger tap and two-finger swipe. Focus the canvas for arrow keys, Space, L to load, B for bones, M to mute, + or − for volume and Escape to reset.
 
@@ -119,7 +152,22 @@ export function WalkingCat() {
 }
 ```
 
-`CooperAnimation` loops one `action` without gestures, sound or yarn. Use `paused` to hold a pose, or supply `time` in seconds to control every frame. It accepts `bones`, `coat` and `reducedMotion`. The default direction is down. Directions 0 through 7 turn from down through right, up and left. Fractional values interpolate between them.
+`CooperAnimation` loops one `action` on the spot and is silent by default. Use `paused` to hold a pose, or supply `time` in seconds to control every frame. It accepts `bones`, `coat` and `reducedMotion`. Set `shadow` to draw contact shadows under the paws. It defaults to false. The default direction is down. Directions 0 through 7 turn from down through right, up and left. Fractional values interpolate between them.
+
+Set `loop={false}` for a single play, `speed={0.5}` for half speed, or
+`cursorMode="replace"` or `"beside"` to show a stationary cursor sample.
+Use `onFrame(frame, finished)` for a timeline and call `ref.current?.seek(frame)`
+with a zero-based index through a `CooperAnimationHandle`. Pass `paused`
+to stay on that frame. For sound, unlock a shared `CooperAudio` on a user
+gesture, call `audio.playAction(action)` for the start cue, and pass `audio`
+to the player for timed paw strikes.
+
+The browser module's `mountCooperAnimation(canvas, options)` uses the same
+player. Its controller exposes `configure`, `seek` and `destroy`. Use
+`drawCooperStrip(canvas, action, direction, coat)` to draw a transparent
+strip and get its `frameWidth` and `frameHeight`.
+
+Use `actions.pawBoth.duration * pawContact` to time a sound or effect to the landing. The exported `pawContact` fraction applies to all three paw actions.
 
 Available actions are `idle`, `walk`, `run`, `sit`, `lieDown`, `sleep`, `wake`, `pawLeft`, `pawRight`, `pawBoth`, `meow`, `loading`, `roll`, `purr360`, `spinFall` and `stretch`. The exported `actions` object contains timing and frame counts. For an existing Canvas loop, call `drawCooper(ctx, { action, direction, time })`.
 

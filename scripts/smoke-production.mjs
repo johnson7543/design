@@ -392,7 +392,8 @@ async function verifyCatalogPreviews(browser) {
     await page.waitForFunction(selector => document.querySelector(`${selector} img`).naturalWidth > 0, {}, cooperCard);
     await page.focus(cooperCard);
     await page.keyboard.press('Enter');
-    await page.waitForSelector('.cooper-play[data-clip]');
+    await page.waitForSelector('.cooper-cursor-stage .cooper-watcher[data-clip="sit"]');
+    await page.waitForSelector('[aria-label="Cursor"][aria-pressed="true"]');
     assertLayout(errors.length === 0, `Catalog preview runtime errors: ${errors.join('; ')}`);
     console.log(`Catalog previews passed: responsive framing, playback, reduced motion, offscreen pause, poster fallback, and navigation to Pullground and Cooper. Screenshots: ${screenshots}`);
   } finally {

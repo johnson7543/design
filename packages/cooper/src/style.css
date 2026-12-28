@@ -1,4 +1,4 @@
-:where(.cooper-pet, .cooper-animation) {
+:where(.cooper-pet, .cooper-animation, .cooper-watcher) {
   display: block;
   width: 100%;
 }
@@ -9,6 +9,8 @@
   user-select: none;
 }
 
-:where(.cooper-animation) {
+:where(.cooper-animation, .cooper-watcher) {
   aspect-ratio: 20 / 19;
 }
+
+:where(.cooper-watcher) { pointer-events: none; }

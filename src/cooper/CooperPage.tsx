@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { TREE_THEME_PRESETS } from 'designqr';
-import { Bone, Film, MousePointer2, Palette, PawPrint } from 'lucide-react';
+import { Bone, MousePointer2, Palette, PawPrint } from 'lucide-react';
 import { DemoChoice, DemoExportButton, DemoHeader } from '../demo-ui/DemoChrome';
-import { Inspector, type Background } from './Inspector';
+import type { Background } from './Inspector';
 import { Playground } from './Playground';
 import { CursorDemo } from './CursorDemo';
 import { ExportDialog } from './ExportDialog';
-import { black, cocoa, CooperAudio, defaultCursorSize, type CursorMode, type Selection } from '@johnson7543/cooper';
+import { black, cocoa, CooperAudio, defaultCursorSize, useCooperReducedMotion,
+  type Action, type CursorMode, type Selection } from '@johnson7543/cooper';
 import { Sound } from './Sound';
 import './cooper.css';
 
@@ -16,30 +17,22 @@ const springThemeStyle = {
 } as CSSProperties;
 
 export default function CooperPage() {
-  const [selected, select] = useState<Selection>({ clip: 'idle', dir: 1 });
+  const [selected, select] = useState<Selection>({ clip: 'idle', dir: 0 });
   const [exporting, setExporting] = useState(false);
   const [bones, setBones] = useState(false);
   const [coat, setCoat] = useState(black);
   const [audio] = useState(() => new CooperAudio());
   const meow = useRef<() => void>(null);
-  const [mode, setMode] = useState<'play' | 'cursor' | 'inspect'>('play');
+  const [cursor, setCursor] = useState(() => window.location.hash !== '#playground');
+  const [cursorClip, setCursorClip] = useState<Action>('idle');
   const [cursorMode, setCursorMode] = useState<CursorMode>('replace');
   const [cursorSize, setCursorSize] = useState(defaultCursorSize);
-  const inspect = mode === 'inspect', cursor = mode === 'cursor';
-  const [bg, setBg] = useState<Background>('Light');
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const view = inspect ? bg : 'Play';
+  const [bg, setBg] = useState<Background>('Spring');
+  const reduced = useCooperReducedMotion();
+  const view = cursor ? 'Spring' : bg;
+  useEffect(() => () => audio.close(), [audio]);
   useEffect(() => {
-    const media = matchMedia('(prefers-reduced-motion: reduce)');
-    const change = () => setReduced(media.matches);
-    media.addEventListener('change', change);
-    return () => {
-      audio.close();
-      media.removeEventListener('change', change);
-    };
-  }, [audio]);
-  useEffect(() => {
-    if (exporting || inspect) audio.stop();
+    if (exporting) audio.stop();
     function toggle(event: KeyboardEvent) {
       if (!exporting && !event.repeat && !event.ctrlKey && !event.metaKey &&
           !event.altKey && event.key.toLowerCase() === 'b' && !(event.target as HTMLElement)?.closest?.('input,select')) {
@@ -47,16 +40,20 @@ export default function CooperPage() {
       }
     }
     window.addEventListener('keydown', toggle);
-    return () => window.removeEventListener('keydown', toggle);
-  }, [audio, exporting, inspect]);
+    return () => {
+      audio.stop();
+      window.removeEventListener('keydown', toggle);
+    };
+  }, [audio, exporting, cursor]);
 
   const menu = <div className="action-buttons-row">
     <div className="design-type-tabs" role="group" aria-label="View">
-      <DemoChoice selected={mode === 'play'} aria-label="Playground" onClick={() => setMode('play')}>
-        <PawPrint size={15} /><span>Play<span className="cooper-long-label">ground</span></span>
+      <DemoChoice selected={cursor} aria-label="Cursor" onClick={() => setCursor(true)}>
+        <MousePointer2 size={15} />Cursor
       </DemoChoice>
-      <DemoChoice selected={cursor} onClick={() => setMode('cursor')}><MousePointer2 size={15} />Cursor</DemoChoice>
-      <DemoChoice selected={inspect} onClick={() => setMode('inspect')}><Film size={15} />Inspector</DemoChoice>
+      <DemoChoice selected={!cursor} aria-label="Playground" onClick={() => setCursor(false)}>
+        <PawPrint size={15} />Playground
+      </DemoChoice>
     </div>
     <div className="cooper-files">
       <button type="button" className={`drawer-icon-btn${coat === cocoa ? ' active' : ''}`}
@@ -65,7 +62,7 @@ export default function CooperPage() {
       <DemoExportButton label="Export Cooper" aria-expanded={exporting} onClick={() => setExporting(true)} />
     </div>
   </div>;
-  const View = inspect ? Inspector : Playground;
+  const shared = { menu, coat, bones, reduced, paused: exporting, audio, meowRef: meow };
   return (
     <main className="app-root cooper" style={springThemeStyle} data-view={view}
       data-stage-tone={view === 'Dark' ? 'night' : undefined}
@@ -76,14 +73,14 @@ export default function CooperPage() {
         <button type="button" className={`drawer-icon-btn${bones ? ' active' : ''}`}
           title={`${bones ? 'Hide' : 'Show'} bones (B)`} aria-label="Show bones" aria-pressed={bones}
           onClick={() => setBones(value => !value)}><Bone size={17} /></button>
-        {!inspect && <Sound audio={audio} paused={exporting} meow={() => meow.current?.()} />}
+        <Sound audio={audio} paused={exporting} meow={() => meow.current?.()} />
       </>} />
       {cursor
-        ? <CursorDemo menu={menu} coat={coat} bones={bones} reduced={reduced} paused={exporting}
-            audio={audio} meowRef={meow} mode={cursorMode} size={cursorSize} onSize={setCursorSize} onMode={setCursorMode} onStrip={select} />
-        : <View coat={coat} menu={menu} audio={audio} meowRef={meow} bones={bones}
-            reduced={reduced} paused={exporting} onStrip={select} background={bg} onBackground={setBg} />}
-      {exporting && <ExportDialog coat={coat} selection={selected} inspect={inspect} bones={bones}
+        ? <CursorDemo {...shared} mode={cursorMode} size={cursorSize} onSize={setCursorSize} onMode={setCursorMode}
+            clip={cursorClip} onClip={setCursorClip} />
+        : <Playground {...shared} selection={selected} onSelect={select} background={bg} onBackground={setBg} />}
+      {exporting && <ExportDialog coat={coat} selection={cursor ? { clip: cursorClip, dir: 0 } : selected} bones={bones}
+        shadow={!cursor && bg === 'Spring'}
         cursor={cursor ? { size: cursorSize, mode: cursorMode } : undefined} onClose={() => setExporting(false)} />}
     </main>
   );

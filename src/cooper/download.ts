@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { actions, sampleTime, cooperAspect as aspect, drawCooper, type Action, type Coat, type Selection } from '@johnson7543/cooper';
+import { actions, drawCooperStrip, type Action, type Coat, type Selection } from '@johnson7543/cooper';
 import { directions } from './labels';
 
 function download(name: string, file: Blob) {
@@ -31,18 +31,10 @@ export async function downloadStrips(coat: Coat, selected: Selection | undefined
   const files: Record<string, Uint8Array> = {};
   const manifest = [];
   const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d')!;
   for (const { clip, dir } of rows) {
     if (signal.aborted) return;
     const { duration, loop, frames } = actions[clip];
-    const frameWidth = Math.min(256, 4*Math.floor(8192/frames/4));
-    const frameHeight = Math.round(frameWidth*aspect);
-    canvas.width = frameWidth*frames;
-    canvas.height = frameHeight;
-    for (let i=0; i<frames; i++) {
-      drawCooper(ctx, { action: clip, direction: dir, time: sampleTime(clip,i), coat,
-        x: (i+.5)*frameWidth, y: frameHeight/2, size: frameWidth });
-    }
+    const { frameWidth, frameHeight } = drawCooperStrip(canvas, clip, dir, coat);
     const dirName = directions[dir].toLowerCase().replace(' ','-');
     const file = `cooper_${dir}_${dirName}_${clip}.png`;
     const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));

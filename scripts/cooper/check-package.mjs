@@ -37,11 +37,14 @@ try {
     const cjs = createRequire(import.meta.url)('@johnson7543/cooper');
     for (const api of [esm, cjs]) {
       assert.equal(Object.keys(api.actions).length,16);
-      assert.equal(api.defaultCursorSize, 144);
+      assert.deepEqual([api.minCursorSize, api.defaultCursorSize, api.maxCursorSize], [32, 144, 256]);
+      for (const fn of [api.mountCooperAnimation, api.drawCooperStrip, api.useCooperReducedMotion]) {
+        assert.equal(typeof fn, 'function');
+      }
       assert.equal(typeof api.useCooper, 'function');
       const app = createElement('main', null, 'My app');
       assert.equal(renderToString(createElement(api.CooperProvider, null, app)), '<main>My app</main>');
-      for (const component of [api.Cooper, api.CooperAnimation]) {
+      for (const component of [api.Cooper, api.CooperAnimation, api.CooperWatcher]) {
         assert.equal(typeof component,'function');
         assert.match(renderToString(createElement(component)), /<canvas/);
       }
@@ -65,6 +68,8 @@ try {
   const image = selector => page.$eval(selector, node => node.toDataURL());
   await page.waitForSelector(pet+'[data-clip="idle"]');
   assert.ok(await page.$eval(pet, node => node.width === node.clientWidth*2 && node.height === 720));
+  const watcher = await image('.cooper-watcher');
+  assert.equal(await page.$eval('.cooper-watcher', n => n.width), 240);
   const initial = await image(pet);
   const walk = await image('.cooper-animation');
   await button('Pause');
@@ -89,6 +94,7 @@ try {
     assert.equal(await page.$('[data-cooper-cursor-active]'), null);
   };
   await page.hover('a');
+  assert.ok(watcher === await image('.cooper-watcher'), 'System reduced motion moved the packaged watcher');
   await hidden();
   const nativeLinkCursor = await page.$eval('a', node => getComputedStyle(node).cursor);
   await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'no-preference'}]);
@@ -109,6 +115,12 @@ try {
   const centerAlpha = () => overlay.evaluate(node =>
     node.getContext('2d').getImageData(node.width/2, node.height/2, 1, 1).data[3]);
   assert.equal(await centerAlpha(), 255);
+  await button('Cursor size 144');
+  assert.ok(await overlay.evaluate(n => n.isConnected && n.clientWidth === 144 && n.width === 288),
+    'Half size must update the original canvas at 2x pixel density');
+  await button('Cursor size 72');
+  assert.ok(await overlay.evaluate(n => n.isConnected && n.clientWidth === 288 && n.width === 576));
+  assert.equal(await page.$eval('.cooper-watcher', n => n.width), 240);
   await button('Beside cursor');
   assert.equal(await page.$('[data-cooper-cursor-active]'), null);
   assert.equal(await centerAlpha(), 0, 'Beside mode kept a second click point');

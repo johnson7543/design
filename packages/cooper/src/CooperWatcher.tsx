@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef } from 'react';
-import { drawCooper, samplePose } from '@johnson7543/cooper';
-import type { ViewProps } from './Playground';
+import { useCooperReducedMotion } from './useCooper.js';
+import { drawCooper } from './canvas/draw.js';
+import { samplePose } from './canvas/motion.js';
+import { palette } from './canvas/rig.js';
+import { Styles, type CanvasProps } from './Cooper.js';
 
-type Props = Pick<ViewProps, 'coat' | 'bones' | 'paused' | 'reduced'>;
-
-/** The seated cat watches the pointer even when the cursor cat is busy with a gesture. */
-export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
+/** A seated cat that tracks the pointer independently of the app cursor. */
+export function CooperWatcher({ coat = 'black', bones = false, paused = false, reducedMotion,
+  className = '', ...canvasProps }: CanvasProps) {
+  const systemMotion = useCooperReducedMotion();
+  const reduced = reducedMotion ?? systemMotion;
   const canvas = useRef<HTMLCanvasElement>(null);
   const gaze = useRef({ x: 0, y: 0, turn: 0, time: 0 });
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -13,7 +17,7 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
   useLayoutEffect(() => {
     const area = canvas.current!;
     const ctx = area.getContext('2d');
-    if (!ctx || paused) return;
+    if (!ctx) return;
     const look = gaze.current;
     const events = new AbortController();
     const passive = { capture: true, passive: true, signal: events.signal };
@@ -28,7 +32,7 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
     if (reduced) {
       reset();
       look.x = look.y = look.turn = look.time = 0;
-    } else {
+    } else if (!paused) {
       window.addEventListener('pointermove', track, passive);
       window.addEventListener('pointerdown', track, passive);
       window.addEventListener('dragover', track, passive);
@@ -46,7 +50,7 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
       const y = target ? Math.tanh((target.y - rect.top - rect.height/2) / (rect.height*.5)) : 0;
       const turning = Math.max(Math.abs(x-look.x), Math.abs(y-look.y), Math.abs(x-look.turn)) > .005;
       if (!force && !turning && now-previous < 48) return;
-      const dt = Math.min(.05, Math.max(0, now-previous)/1000);
+      const dt = paused ? 0 : Math.min(.05, Math.max(0, now-previous)/1000);
       previous = now;
       // The head leads the shoulders. Keep the paws planted and retain the sit cycle's breathing and blinks.
       const follow = 1-Math.exp(-15*dt);
@@ -60,12 +64,12 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
       pose.head.roll = .08*look.x + .18*pose.head.roll;
       pose.head.pos[0] += .14*look.x;
 
-      const width = Math.round(rect.width * devicePixelRatio);
-      const height = Math.round(rect.height * devicePixelRatio);
+      const width = Math.round(rect.width * (window.devicePixelRatio || 1));
+      const height = Math.round(rect.height * (window.devicePixelRatio || 1));
       if (area.width !== width) area.width = width;
       if (area.height !== height) area.height = height;
       ctx.clearRect(0, 0, width, height);
-      drawCooper(ctx, { pose, coat, bones, shadow: true });
+      drawCooper(ctx, { pose, coat: palette(coat), bones, shadow: true });
     }
     function tick(now: number) {
       draw(now);
@@ -79,7 +83,7 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
       if (rect.width !== width || rect.height !== height) draw(performance.now(), true);
     });
     observer.observe(area);
-    if (!reduced) frame = requestAnimationFrame(tick);
+    if (!paused && !reduced) frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -87,6 +91,9 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
     };
   }, [coat, bones, paused, reduced]);
 
-  return <canvas ref={canvas} className="cooper-watcher" role="img" data-clip="sit"
-    aria-label="Seated Cooper watching the pointer" />;
+  return <>
+    <Styles />
+    <canvas ref={canvas} className={`cooper-watcher ${className}`.trim()} role="img" data-clip="sit"
+      aria-label="Seated Cooper watching the pointer" {...canvasProps} />
+  </>;
 }

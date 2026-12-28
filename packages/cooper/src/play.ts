@@ -70,8 +70,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       sourcePose = previousPose;
       blend = reduced || restart && next === clip ? 1 : 0;
       if (clip === 'purr360' || clip === 'roll' || clip === 'meow') audio.stop();
-      if (next === 'purr360' || next === 'roll') sound(next);
-      if (next === 'meow') sound(audio.level < 40 ? 'soft' : 'meow');
+      if (!muted) audio.playAction(next);
       hit = false;
       elapsed = startTime(clip, next, restart ? 0 : elapsed);
     }
