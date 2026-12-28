@@ -109,11 +109,18 @@ export function solve(p: PetPose, elevation = spec.elevation) {
     const angle = lift + 1.03*sin(f*Math.PI*.89) + .14*sin(phase - f*3)
       - 3.25*sweep*(1 - smooth(f, .42, .8));
     const az = 1.05 + curl*f + .16*wag;
-    const dip = -.88 + 1.41*f + .43*p.tuck - .32*nest*f;
+    const dip = -.88 + 1.41*f - .32*nest*f;
     const side = -sweep*(1 - .94*smooth(f, .6, 1)) + (.23 - .19*sweep)*wag;
     const arc = sqrt(1-side*side);
-    const tangent = rotate([mix(side, sin(az)*cos(dip), ground),
-      mix(arc*sin(angle), sin(dip), ground), -mix(arc*cos(angle), cos(az)*cos(dip), ground)]);
+    const raised: Vec = [side, arc*sin(angle), -arc*cos(angle)];
+    const resting: Vec = [sin(az)*cos(dip), sin(dip), -cos(az)*cos(dip)];
+    let tangent = between(raised, resting, ground);
+    if (p.tuck) {
+      // Wrap the tail around the rounded back during a somersault.
+      const wrap = 2.52 - 3.6*f;
+      tangent = between(tangent, [.09*wag, sin(wrap), cos(wrap)], p.tuck);
+    }
+    tangent = rotate(tangent);
     if (knot[1] <= radius + .05) tangent[1] = Math.max(tangent[1], 0);
     knot = add(knot, scale(unit(tangent), spec.tailLength/(spec.tailN-1)));
   }

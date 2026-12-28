@@ -90,7 +90,7 @@ try {
   async function fit() {
     const faults = await page.evaluate(() => {
       const root = document.querySelector('.cooper');
-      const list = [...root.querySelectorAll('.customizer-card button, select, input[type=range], .cooper-preview, .cooper-play')];
+      const list = [...root.querySelectorAll('.customizer-card button, select, input[type=range], .cooper-preview, .cooper-play, .cooper-watcher, .cooper-cursor-preview')];
       const failures = list.filter(element => {
         const b = element.getBoundingClientRect();
         return b.left < -1 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight;
@@ -207,6 +207,24 @@ try {
   assert.equal(await page.$('.cooper-play'), null);
   const modes = '[aria-label="Cursor mode"]';
   const cursorClip = clip => page.waitForSelector('.cooper-cursor:not([hidden])[data-clip="' + clip + '"]', { timeout: 5000 });
+  assert.deepEqual(await page.$eval('[aria-label="Cursor size"]', input => [input.valueAsNumber, +input.max]), [144, 256]);
+  // Check the rendered eyes. Movement direction alone would turn the head the wrong way on the return stroke.
+  for (const [x, side] of [[1200, 1], [120, -1], [360, -1]]) {
+    await page.mouse.move(x, 370);
+    await page.waitForFunction(side => {
+      const canvas = document.querySelector('.cooper-watcher');
+      const { width, height } = canvas;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      let count = 0, sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 180 && pixels[i+1] > 110 && pixels[i+2] < 90 && pixels[i+3] > 160) {
+          sum += (i/4 % width) - width/2;
+          count++;
+        }
+      }
+      return count > 10 && side*sum/count > width*.055;
+    }, { timeout: 3500 }, side);
+  }
   async function cursorGestures() {
     await page.mouse.move(495, 312);
     await page.mouse.down();
@@ -214,15 +232,13 @@ try {
     await page.mouse.move(575, 365, { steps: 5 });
     await cursorClip('stretch');
     await page.waitForSelector('.cooper-cursor[data-holding]');
-    await page.waitForFunction(() => {
-      const mirror = document.querySelector('.cooper-mirror');
-      return mirror.getContext('2d').getImageData(0, 0, mirror.width, mirror.height).data.some(n => n);
-    });
+    await page.waitForSelector('.cooper-watcher[data-clip="sit"]', { visible: true });
     await page.mouse.up();
     await cursorClip('idle');
     assert.equal(await page.$('.cooper-cursor[data-holding]'), null);
     await page.mouse.wheel({ deltaX: -110 });
     await cursorClip('roll');
+    assert.equal(await page.$eval('.cooper-watcher', node => node.dataset.clip), 'sit');
     await page.keyboard.press('=');
     await cursorClip('meow');
   }
@@ -252,7 +268,7 @@ try {
   await page.keyboard.press('ArrowRight');
   await click('Cocoa coat');
   await click('Show bones');
-  await page.waitForSelector('.cooper-cursor[width="152"]:not([hidden])');
+  await page.waitForSelector('.cooper-cursor[width="296"]:not([hidden])');
   await page.click(modes + ' button:last-child');
   assert.equal(await page.$('[data-cooper-cursor-active]'), null);
   assert.equal(await page.$eval(modes + ' [aria-pressed="true"]', node => node.textContent), 'Beside cursor');
@@ -263,9 +279,9 @@ try {
   await click('Export Cooper');
   assert.equal(await page.$('.cooper-cursor'), null);
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
-    /<CooperProvider mode="beside" size=\{76\} coat="cocoa" bones>/);
+    /<CooperProvider mode="beside" size=\{148\} coat="cocoa" bones>/);
   await page.click('[data-share-mode="javascript"]');
-  assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 76/);
+  assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 148/);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
   await page.click(modes + ' button:first-child');
@@ -319,6 +335,10 @@ try {
     else await page.click(cursorTab);
     await page.waitForSelector('.cooper-cursor-stage .cooper-animation');
     await page.waitForSelector('.cooper-cursor[hidden]');
+    const seated = await image('.cooper-watcher');
+    await page.mouse.move(30, 100);
+    await settle(150);
+    assert.ok(seated === await image('.cooper-watcher'), 'Reduced motion moved the seated Cooper');
     if (width <= 390) await page.tap(modes + ' button:last-child');
     else await page.click(modes + ' button:last-child');
     await page.waitForSelector('.cooper-cursor-preview[data-mode="beside"] svg');

@@ -7,11 +7,12 @@ import { distance, pawFor, rest, ShakeDetector, wheelAmount, WheelRoll, type Poi
 import styles from './cursor.css?inline';
 
 export type CursorMode = 'replace' | 'beside';
+export const defaultCursorSize = 144;
 
 export interface CursorOptions {
   /** Replace the pointer with a gold point or keep it visible beside Cooper. */
   mode?: CursorMode;
-  /** Width of the drawing cell in CSS pixels. Defaults to 72. */
+  /** Width of the drawing cell in CSS pixels. Defaults to 144. */
   size?: number;
   coat?: Coat;
   bones?: boolean;
@@ -71,7 +72,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   const resting = () => clip === 'sleep' || clip === 'lieDown';
 
   function resize() {
-    const next = Math.round(clamp(options.size || 72, 32, 256));
+    const next = Math.round(clamp(options.size || defaultCursorSize, 32, 256));
     const half = next + (beside ? pointerClearance : 0);
     if (extent === half && size === next && ratio === window.devicePixelRatio) return;
     size = next;
@@ -169,8 +170,8 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (elapsed > .25 && now-lastPaint < interval) return;
     lastPaint = now;
     const time = clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
-    const sample = samplePose(clip, heading*4/Math.PI, time);
-    const blend = smooth(transition, 0, strike ? .065 : .14);
+    const sample = samplePose(clip, clip === 'roll' ? 0 : heading*4/Math.PI, time);
+    const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : .14);
     pose = from && blend < 1 ? blendPose(from, sample, blend) : sample;
     ctx.clearRect(-extent, -extent, extent*2, extent*2);
     drawCooper(ctx, { x: offsetX, y: offsetY, size, pose, shadow: true, coat: options.coat, bones: options.bones });

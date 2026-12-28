@@ -6,7 +6,7 @@ import { Inspector, type Background } from './Inspector';
 import { Playground } from './Playground';
 import { CursorDemo } from './CursorDemo';
 import { ExportDialog } from './ExportDialog';
-import { black, cocoa, CooperAudio, type CursorMode, type Selection } from '@johnson7543/cooper';
+import { black, cocoa, CooperAudio, defaultCursorSize, type CursorMode, type Selection } from '@johnson7543/cooper';
 import { Sound } from './Sound';
 import './cooper.css';
 
@@ -24,7 +24,7 @@ export default function CooperPage() {
   const meow = useRef<() => void>(null);
   const [mode, setMode] = useState<'play' | 'cursor' | 'inspect'>('play');
   const [cursorMode, setCursorMode] = useState<CursorMode>('replace');
-  const [cursorSize, setCursorSize] = useState(72);
+  const [cursorSize, setCursorSize] = useState(defaultCursorSize);
   const inspect = mode === 'inspect', cursor = mode === 'cursor';
   const [bg, setBg] = useState<Background>('Light');
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);

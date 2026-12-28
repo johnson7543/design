@@ -39,7 +39,7 @@ const actions: Action[] = [
   { id: 'yarn', label: 'Drag yarn', clip: 'stretch', dir: 2, sample: .42, hint: 'Drag the ball to stretch. Flick it to send it rolling.' },
   { id: 'loading', label: 'Load', sample: .25, hint: 'Press L to toggle loading for four seconds.',
     touchHint: 'Tap Load again to stop the spinner.' },
-  { id: 'roll', label: 'Scroll', touch: '2 fingers', sample: .35, hint: 'Scroll up or down to roll in either direction.',
+  { id: 'roll', label: 'Scroll', touch: '2 fingers', sample: .35, hint: 'Scroll down to roll forward or up to roll backward.',
     touchHint: 'Swipe with two fingers to roll.' },
   { id: 'meow', label: 'Volume', touch: 'Meow', sample: .45, hint: 'Use the volume slider or + and − to meow.',
     touchHint: 'Tap to meow. Adjust volume by the speaker.' },

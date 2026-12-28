@@ -37,6 +37,7 @@ try {
     const cjs = createRequire(import.meta.url)('@johnson7543/cooper');
     for (const api of [esm, cjs]) {
       assert.equal(Object.keys(api.actions).length,16);
+      assert.equal(api.defaultCursorSize, 144);
       assert.equal(typeof api.useCooper, 'function');
       const app = createElement('main', null, 'My app');
       assert.equal(renderToString(createElement(api.CooperProvider, null, app)), '<main>My app</main>');
@@ -100,7 +101,7 @@ try {
     const { x, y, width, height } = node.getBoundingClientRect();
     const link = document.elementFromPoint(x + width/2, y + height/2);
     const style = getComputedStyle(node);
-    return node.parentNode === document.body && node.width === width*2 && node.height === height*2 &&
+    return node.parentNode === document.body && width === 288 && node.width === width*2 && node.height === height*2 &&
       node.getAttribute('aria-hidden') === 'true' && style.pointerEvents === 'none' && style.position === 'fixed' &&
       link.tagName === 'A' && getComputedStyle(link).cursor === 'none';
   }));

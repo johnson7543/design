@@ -41,13 +41,17 @@ actions below the mode switch, coat control and Export in four columns. Use thre
 columns at 640 px and below. At heights up to 500 px let actions scroll in
 a single row to leave room for the cat.
 
-In Cursor, show a larger view of the live pose in the center of the stage.
-Use the same pose for each frame, including held paws and reversed rolls.
+In Cursor, keep a separate [seated Cooper](../../src/cooper/WatchingCooper.tsx)
+in the center of the stage. Turn the head toward the pointer, letting the
+shoulders follow. Keep the cat seated through cursor actions. Share the
+coat and skeleton settings. Freeze the pose for reduced motion and Export.
 Place **Replace cursor**, **Beside cursor** and the size slider above the
-four actions in the shared panel. At 640 px and below the slider gets its own row.
+four actions in the shared panel. Start the cursor at 144 px and let the
+slider adjust just the cursor from 40 to 256 px. At 640 px and below the
+slider gets its own row.
 The live pointer can cross the header, stage and panel. For touch, keyboard
-and reduced motion, show a magnified sample with a point or arrow to
-illustrate the selection. Below 420 px, shorten
+and reduced motion, show a smaller sample with a point or arrow at the
+lower right of the seated cat. Below 420 px, shorten
 Playground to Play and omit the view icons. At heights up to 370 px,
 let the cursor preview and panel scroll together.
 
@@ -79,7 +83,10 @@ mouse. Keep the current animation and size while switching modes.
 Movement controls the walk or run. Left, right and middle clicks swat with
 the corresponding paws. Hold a stretch during primary-button drags over
 five pixels and browser drag-and-drop. Release on pointer up, drop or drag end.
-Scroll on either axis to roll, reverse to unwind and shake to purr or tumble.
+Scroll down or right to roll forward, up or left to roll backward.
+Face the viewer and tuck the chin, paws and tail for a head-over-heels turn.
+Reverse mid-roll to unwind from the current pose. A gentle shake triggers
+a purr and a hard shake ends in a sideways fall.
 Volume keys delivered by the browser trigger a meow. The provider is silent
 by default. The demo shares its sound control with Playground.
 Preserve native text editing, custom cursors, dragging, menus and scrolling.
@@ -106,13 +113,13 @@ independently of the ball. The playground handles input within the page.
 | Both paws | Middle click, Space or Enter on the stage | Tap with three fingers |
 | Drag yarn | Drag the ball to stretch, flick to release or click to bat it. | Drag, flick or tap the ball. |
 | Load | Press L to start or stop loading. It clears after four seconds. | Tap Load to toggle. |
-| Roll | Scroll either way. Wheel speed controls playback. | Swipe with two fingers. |
+| Roll | Scroll down or right for a forward somersault, up or left for a backward one. Wheel speed controls playback. | Swipe with two fingers. |
 | Volume and meow | Select Volume to meow and reveal the slider. Use +, − or volume keys delivered by the browser. | Tap Meow or adjust the slider. |
 | Purr | Shake the pointer gently back and forth. | Make gentle reversals with one finger. |
 | Dizzy tumble | Shake quickly with wider strokes. | Make fast, wide reversals. |
 | Rest and wake | Stay still or select Rest. Move to wake. | Tap Rest, then tap or drag to wake. |
 
-In both views Cooper faces forward after half a second, sits after one
+In the playground and on the live cursor Cooper faces forward after half a second, sits after one
 second, starts lying down at 2.2 seconds and sleeps at the end of that action.
 Ignore cursor jitter under five pixels during a nap. A large move shortens
 the wake animation. Escape returns to idle.

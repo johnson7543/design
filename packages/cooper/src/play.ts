@@ -249,10 +249,10 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     dirty = false;
     const { duration, loop } = actions[clip];
     const time = reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
-    heading = reduced ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
+    heading = reduced || clip === 'roll' ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
     const facing = (Math.round(heading)%8+8)%8;
     const sample = samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
-    blend = Math.min(1, blend + dt/(clip.startsWith('paw') ? .07 : .16));
+    blend = Math.min(1, blend + dt/(clip.startsWith('paw') || clip === 'roll' ? .07 : .16));
     previousPose = sourcePose && blend < 1 ? blendPose(sourcePose, sample, smooth(blend, 0, 1)) : sample;
     ctx.clearRect(0,0,width,height);
     drawCooper(ctx, { x: pet.x, y: pet.y, size, pose: previousPose, bones, coat, shadow: true });

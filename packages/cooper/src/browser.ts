@@ -3,7 +3,7 @@ export { drawCooper } from './canvas/draw.js';
 export { actions, samplePose, blendPose, sampleTime } from './canvas/motion.js';
 export { solve, spec, black, cocoa } from './canvas/rig.js';
 export { mountCooper } from './play.js';
-export { mountCooperCursor, type CursorMode, type CursorOptions } from './cursor.js';
+export { defaultCursorSize, mountCooperCursor, type CursorMode, type CursorOptions } from './cursor.js';
 export type { Action, PetPose } from './canvas/motion.js';
 export type { Coat } from './canvas/rig.js';
 export type { DrawOptions } from './canvas/draw.js';

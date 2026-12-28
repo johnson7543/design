@@ -58,7 +58,7 @@ export function samplePose(action: Action, direction: number, time: number) {
   let sit = Number(action === 'sit' || action === 'loading'), rest = Number(action === 'sleep');
   let stretch = 0, happy = 0, dizzy = 0, mouth = 0, blink = 0;
   let look = 0, tilt = 0, nod = .032*breath;
-  let turn = 0, roll = 0, sway = 0, bounce = 0, tuck = 0, fall = 0;
+  let turn = 0, somersault = 0, roll = 0, sway = 0, bounce = 0, tuck = 0, fall = 0;
 
   switch (action) {
     case 'idle':
@@ -110,8 +110,10 @@ export function samplePose(action: Action, direction: number, time: number) {
       rest = .34*fall;
       break;
     case 'roll':
-      roll = tau*ramp(.07, .93);
-      tuck = Math.pow(pulse(0, .49, 1), .4);
+      // Pitch about the line through the shoulders. Keep the chin and paws
+      // tucked through contact so the same motion also works in reverse.
+      somersault = tau*ramp(.06, .94);
+      tuck = ramp(0, .24) - ramp(.76, 1);
       rest = tuck*.68;
       blink = tuck;
       break;
@@ -131,16 +133,16 @@ export function samplePose(action: Action, direction: number, time: number) {
   const nest = action === 'roll' || action === 'spinFall' ? 0 : rest;
   const closed = Math.max(blink, smooth(nest, .41, .84), stretch**.6, happy);
   const rear = raise*(both ? 1 : .35);
-  const pitch = -.22 + nod + rest*.27 + stretch*.42 - rear*.18 + .57*tuck;
+  const pitch = -.22 + nod + rest*.27 + stretch*.42 - rear*.18 + .94*tuck;
   const rise = bounce + .035*breath;
   const pelvis: Vec = [sway, 1.21 + rise - .56*sit - .58*rest + .14*stretch, -.64 + .35*sit + .27*rest + .19*tuck + .18*rear];
   const chest: Vec = [-sway, 1.35 + rise + .04*sit - .73*rest - .62*stretch + .35*rear - .44*strike,
     .65 - .52*sit - .4*rear - .26*rest + .12*strike - .19*tuck];
   const head: Vec = [chest[0] - .21*nest, chest[1] + .78 + .035*breath - .59*rest - .48*stretch - .13*strike,
-    chest[2] + .37 - .21*sit - .19*rear + .16*stretch];
+    chest[2] + .37 - .21*sit - .19*rear + .16*stretch - .17*tuck];
   const ears = [1, -1].map(side => {
     const twitch = side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83);
-    return { pitch: .14*twitch + .47*tuck, splay: .11 + .28*twitch + .17*rest + .21*mouth };
+    return { pitch: .14*twitch - .42*tuck, splay: .11 + .28*twitch + .17*rest + .21*mouth };
   });
   const legs = [1, -1].flatMap(side => [true, false].map(front => {
     const reaching = front && (both || (side > 0 ? action === 'pawLeft' : action === 'pawRight'));
@@ -160,14 +162,14 @@ export function samplePose(action: Action, direction: number, time: number) {
       : .368 + .17*sit + .049*rest + .047*rear;
     reach += front ? -.78 + .39*sit + .22*rest - 1.04*stretch - (both ? .47 : .68)*high - .93*hit
       : .695 - .61*sit - .36*rest - .18*rear;
-    step += front ? high*(both ? 2.51 : 2.39) + .29*tuck + .32*fall : .23*tuck + .095*rear;
-    const target: Vec = [side*width*(1 - .28*tuck), .238 + step + .23*tuck, -reach*(1 - .26*tuck)];
-    return { target, curl: high };
+    step += front ? high*(both ? 2.51 : 2.39) + .32*fall : .095*rear;
+    const target: Vec = [side*width, .238 + step + .17*tuck, -reach*(1 - .47*tuck)];
+    return { target, curl: high + .65*tuck };
   }));
   return {
     action, t, breath, rest, sit, stretch, tuck,
-    root: { yaw: yaw + turn, pitch: 0, roll, pivot: 1.01, squash: 1 - .05*strike - .07*tuck,
-      lift: -.19*tuck - (.11*tuck + .245*fall)*sin(roll)**2 },
+    root: { yaw: yaw + turn, pitch: somersault, roll, pivot: 1.01, squash: 1 - .05*strike - .07*tuck,
+      lift: -.12*tuck - .245*fall*sin(roll)**2 },
     pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest, roll: tilt - .25*nest },
     legs, ears, eyes: { closed, happy, dizzy }, mouth,
     tail: { phase: phase*(moving ? 2 : 1) - .38*rear, lift: .71 - 1.11*rear - (run ? .74 : moving ? .22 : 0),

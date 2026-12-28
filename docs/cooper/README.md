@@ -24,17 +24,18 @@ download `cooper.tgz`. With the archive in the consuming project's root, run
 
 Choose **Cursor** to try Cooper across the page. **Replace cursor** uses
 Cooper and a gold click point. **Beside cursor** keeps your usual pointer
-and places Cooper next to it. Both modes show the same pose enlarged on
-the demo stage. Drag to hold, scroll in either direction to roll or shake
-the pointer gently to purr. Wrap the app once, above its routes, to keep
-Cooper active during navigation.
+and places Cooper next to it. The cursor starts at 144 px. A second Cooper
+sits in the center of the demo and watches the pointer in both modes.
+Drag to hold, scroll down to roll forward, scroll up to roll backward or
+shake the pointer gently to purr. Wrap the app once, above its routes,
+to keep the cursor active during navigation.
 
 ```tsx
 import { CooperProvider } from '@johnson7543/cooper';
 import App from './App';
 
 export default function Root() {
-  return <CooperProvider mode="beside" size={72}><App /></CooperProvider>;
+  return <CooperProvider mode="beside" size={144}><App /></CooperProvider>;
 }
 ```
 
@@ -64,7 +65,7 @@ bundler. The module includes its own input handling, animation loop and sound
 effects. It requires only browser APIs.
 
 For the page cursor, import `mountCooperCursor` from `./cooper.js` and call
-`const cursor = mountCooperCursor({ mode: 'beside', size: 72 })` once the
+`const cursor = mountCooperCursor({ mode: 'beside', size: 144 })` once the
 body exists. Switch with `cursor.configure({ mode: 'replace' })` and call
 `cursor.destroy()` on teardown. For a dedicated playground, provide a
 canvas and use `mountCooper`.

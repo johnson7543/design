@@ -175,14 +175,17 @@
   display: grid;
   place-items: center;
 }
-.cooper-mirror, .cooper-cursor-preview {
-  grid-area: 1 / 1;
+.cooper-watcher {
+  width: min(455px, 88vw, 100cqh);
+  aspect-ratio: 20 / 19;
   pointer-events: none;
 }
-.cooper-mirror { width: min(455px, 88vw, 100cqh); aspect-ratio: 20 / 19; }
 .cooper-cursor-preview {
-  position: relative;
-  width: calc(min(455px, 88vw, 94cqh) * var(--cooper-preview-scale));
+  position: absolute;
+  right: max(2cqw, 50% - 345px);
+  bottom: max(3cqh, 50% - 192px);
+  width: calc(min(256px, 40cqw, 52cqh) * var(--cooper-preview-scale));
+  pointer-events: none;
 }
 .cooper-cursor-preview[data-mode="replace"]::before {
   content: "";

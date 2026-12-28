@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import { CircleDot, MousePointer2, Scaling } from 'lucide-react';
-import { actions, CooperAnimation, CooperProvider, drawCooper, useCooper,
+import { actions, CooperAnimation, CooperProvider, useCooper,
   type Action, type CursorMode, type PetPose } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
 import { Preview } from './Preview';
+import { WatchingCooper } from './WatchingCooper';
 import type { ViewProps } from './Playground';
 
 const tricks = [
@@ -19,41 +20,25 @@ type CursorProps = ViewProps & {
 
 export function CursorDemo(props: CursorProps) {
   const { mode, size, bones, coat, audio, paused } = props;
-  const mirror = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState<Action | null>(null);
   const last = useRef<Action | null>(null);
 
-  // Replay the exact blended pose, including drag holds and wheel reversals.
-  // Only an action change needs to render the React controls again.
+  // Only the action buttons need to follow the live cursor's animation.
   const onPose = useCallback((pose: PetPose | null) => {
     const action = pose?.action ?? null;
     if (action !== last.current) {
       last.current = action;
       setLive(action);
     }
-    const canvas = mirror.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    if (pose) {
-      const width = Math.round(canvas.clientWidth * devicePixelRatio);
-      const height = Math.round(canvas.clientHeight * devicePixelRatio);
-      if (!width || !height) return;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-    }
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (pose) drawCooper(ctx, { pose, bones, coat, shadow: true });
-  }, [bones, coat]);
+  }, []);
 
   return <CooperProvider enabled={!paused} mode={mode} size={size} coat={coat} bones={bones} audio={audio} onPose={onPose}>
-    <CursorControls {...props} live={live}>
-      <canvas ref={mirror} className="cooper-mirror" aria-hidden="true" />
-    </CursorControls>
+    <CursorControls {...props} live={live} />
   </CooperProvider>;
 }
 
-function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onSize, onMode, meowRef, live, audio, children }:
-  CursorProps & { live: Action | null; children: ReactNode }) {
+function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onSize, onMode, meowRef, live, audio }:
+  CursorProps & { live: Action | null }) {
   const { command, mode } = useCooper();
   const [clip, setClip] = useState<Action>('idle');
   const choose = useCallback((action: Action) => {
@@ -79,9 +64,9 @@ function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onS
 
   return <>
     <div className="cooper-scene cooper-cursor-stage">
-      {children}
+      <WatchingCooper coat={coat} bones={bones} reduced={reduced} paused={paused} />
       {!live && <div className="cooper-cursor-preview" data-mode={mode}
-        style={{ '--cooper-preview-scale': size/128 } as CSSProperties}>
+        style={{ '--cooper-preview-scale': size/256 } as CSSProperties}>
         {mode === 'beside' && <MousePointer2 size={20} aria-hidden="true" />}
         <CooperAnimation action={clip} coat={coat} bones={bones} paused={paused}
           time={reduced ? actions[clip].duration*.4 : undefined} />
@@ -90,7 +75,7 @@ function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onS
     <DemoControls>
       <p className="cooper-hint"><MousePointer2 size={15} aria-hidden="true" />
         {reduced ? 'Reduced motion keeps your system cursor.' : !live ? 'Move a mouse to try the live cursor.'
-          : 'Click to swat, drag to hold, scroll to roll, or shake to tumble.'}
+          : 'Cooper watches your pointer. Click to swat, drag to hold or scroll to roll.'}
       </p>
       <DemoPanel>
         {menu}
@@ -107,7 +92,7 @@ function CursorControls({ menu, coat, bones, reduced, paused, onStrip, size, onS
             <span>Size (px)</span>
             <span className="transition-speed-control">
               <Scaling size={15} className="transition-speed-icon" aria-hidden="true" />
-              <input className="transition-speed-slider" type="range" min="40" max="128" step="4"
+              <input className="transition-speed-slider" type="range" min="40" max="256" step="4"
                 aria-label="Cursor size" aria-valuetext={size + ' pixels'} value={size}
                 onChange={event => onSize(event.currentTarget.valueAsNumber)} />
               <output className="transition-speed-value">{size}</output>

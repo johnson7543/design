@@ -51,6 +51,14 @@ try {
         if (signatures.size < spec.frames*.6) failures.push({ action, direction, unique: signatures.size });
       }
     }
+    // Face the camera. The head should pass below the hips and back up along
+    // the center line, with the shoulders rotating about the left/right axis.
+    const rolls = [.35, .5, .65].map(t => samplePose('roll', 0, t*actions.roll.duration));
+    const [down, inverted, up] = rolls.map(pose => solve(pose, 0));
+    if (rolls.some(pose => pose.root.roll !== 0 || pose.tuck < .9) ||
+        Math.abs(inverted.head.x - inverted.body[0].x) > .01 ||
+        down.head.y <= down.body[0].y || up.head.y >= up.body[0].y ||
+        inverted.head.y <= inverted.body[0].y) throw Error('Roll must be a forward somersault');
     const a = samplePose('walk',7.9,.12), b = samplePose('run',.1,.18);
     const blend = blendPose(a,b,.5);
     if (Math.abs(Math.sin(blend.root.yaw)) > .01) throw Error('Turn crossed the long arc');
@@ -124,6 +132,15 @@ try {
     observe(new KeyboardEvent('keydown', { key: 'AudioVolumeUp', bubbles: true, cancelable: true }), 'meow');
     observe(new WheelEvent('wheel', { ctrlKey: true, deltaY: 30, cancelable: true }), 'meow');
     observe(new WheelEvent('wheel', { deltaX: -2, deltaMode: 1, cancelable: true }), 'roll');
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    await frame();
+    if (mirrored?.action !== 'roll' || mirrored.t < .8) throw Error('Negative scroll should start a backward roll');
+    for (let i=0; i<60 && mirrored.t > .65; i++) await frame();
+    if (mirrored.action !== 'roll' || mirrored.t > .65) throw Error('Backward roll stalled');
+    const phase = mirrored.t;
+    observe(new WheelEvent('wheel', { deltaY: 32, cancelable: true }), 'roll');
+    for (let i=0; i<10 && mirrored.t === phase; i++) await frame();
+    if (mirrored.t <= phase || mirrored.t - phase > .21) throw Error('Scroll reversal interrupted the somersault');
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.
     observe(new DragEvent('dragstart', mouse), 'pawRight');

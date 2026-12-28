@@ -31,7 +31,7 @@ function Greeting() {
 
 export default function App() {
   return (
-    <CooperProvider mode="beside" size={72}>
+    <CooperProvider mode="beside" size={144}>
       <Greeting />
     </CooperProvider>
   );
@@ -45,7 +45,7 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 | Move slowly or quickly | Walk or run in the direction of travel |
 | Left, right or middle click | Swat with the left paw, right paw or both paws. Ctrl-click also uses the right paw. |
 | Drag with the primary button | Hold on with both front paws until release, including during native drag-and-drop |
-| Scroll horizontally or vertically | Roll in the scroll direction at a speed that follows the wheel or trackpad |
+| Scroll down or right, up or left | Roll head over heels, forward for down or right and backward for up or left. Reverse mid-roll to unwind. |
 | Shake gently or quickly | Purr and turn, or get dizzy and tumble |
 | Pause, then move | Sit, lie down and sleep. Tiny movements let Cooper keep sleeping. A large movement wakes Cooper quickly. |
 | Volume key | Meow when the browser receives the key event. Some systems handle these keys before they reach the page. |
@@ -54,7 +54,7 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 | --- | --- |
 | `mode` | `"replace"` (default) or `"beside"`. The package exports the `CursorMode` type. |
 | `enabled` | Defaults to true. Pass false to remove the overlay and listeners while keeping your app mounted. |
-| `size` | Drawing cell width in CSS pixels, default 72, clamped to 32–256 |
+| `size` | Drawing cell width in CSS pixels, default 144 (`defaultCursorSize`), clamped to 32–256 |
 | `coat` | `"black"`, `"cocoa"` or a custom `Coat` |
 | `bones` | Show the skeleton |
 | `audio` | Optional `CooperAudio` for sound effects after user input. The cursor is silent by default. The owner closes the shared instance. |
@@ -65,7 +65,7 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 
 Cooper covers the current document, including controls rendered through portals. Touch and pen input, forced colors, form fields, editable content, native dialogs, embedded frames, specialized CSS cursors and dedicated Cooper playgrounds retain their own behavior. Add `data-cooper-cursor="native"` to any element to opt its subtree out. The app's cursor is restored when the provider unmounts.
 
-For plain JavaScript, call `const cursor = mountCooperCursor({ mode: "beside", size: 72 })` from the standalone `cooper.js` download after the body exists. Switch with `cursor.configure({ mode: "replace" })`. This preserves the other options. The controller also supports `command` and `destroy`.
+For plain JavaScript, call `const cursor = mountCooperCursor({ mode: "beside", size: 144 })` from the standalone `cooper.js` download after the body exists. Switch with `cursor.configure({ mode: "replace" })`. This preserves the other options. The controller also supports `command` and `destroy`.
 
 ## Interactive cat
 
