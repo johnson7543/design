@@ -1,4 +1,4 @@
-import { bindGestures, distance, type Point } from './gestures.js';
+import { bindGestures, distance, rest, WheelRoll, type Point } from './gestures.js';
 import { CooperAudio } from './audio.js';
 import { actions, blendPose, clamp, mixAngle, samplePose, smooth, type Action, type PetPose } from './canvas/motion.js';
 import { black, type Coat } from './canvas/rig.js';
@@ -53,7 +53,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   let last: PlayFrame | undefined;
   let previous = performance.now(), raf = 0;
   let grabbing = false, demoDrag = false, demoWalk = false, hit = false, bat = false;
-  let reverse = false, rollSpeed = 1, wheelTime = 0;
+  const wheel = new WheelRoll();
   let lastDrag = 0;
   let dragOrigin = { x: 0, y: 0 };
   const span = () => actions[clip].duration;
@@ -81,9 +81,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
 
   function reset() {
     still = 0;
-    demoDrag = demoWalk = grabbing = reverse = bat = false;
-    rollSpeed = 1;
-    wheelTime = 0;
+    demoDrag = demoWalk = grabbing = bat = false;
+    wheel.reset();
     target = undefined;
     delete area.dataset.holding;
   }
@@ -215,7 +214,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   }
 
   function animate(dt: number, now: number) {
-    elapsed += dt*(clip === 'roll' ? rollSpeed : 1);
+    const hurry = clip === 'wake' && target && distance(pet, target) > size*.35;
+    elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : 1);
     if (grabbing || demoDrag) {
       pull(dt);
       if (grabbing) elapsed = Math.min(elapsed, span()*.47);
@@ -224,14 +224,14 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       if (target) follow(dt);
       else if (clip !== 'loading' && !reduced) {
         still += dt;
-        if (still >= 3.2) show('lieDown', 0);
-        else if (still >= 1.35) show('sit', 0);
-        else if (still >= .85) show('idle', 0);
+        if (still >= rest.lieDown) show('lieDown', 0);
+        else if (still >= rest.sit) show('sit', 0);
+        else if (still >= rest.face) show('idle', 0);
       }
     } else if (clip !== 'sleep') {
       if (clip.startsWith('paw') && !hit && elapsed >= span()*.46) pawHit();
       if (elapsed >= span()) {
-        if (clip === 'roll' && wheelTime && now-wheelTime < 160) {
+        if (clip === 'roll' && wheel.continuing(now)) {
           elapsed %= span();
           sound('roll');
         } else {
@@ -251,7 +251,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     const time = reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
     heading = reduced ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
     const facing = (Math.round(heading)%8+8)%8;
-    const sample = samplePose(clip, heading, reverse && clip === 'roll' ? duration-time : time);
+    const sample = samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
     blend = Math.min(1, blend + dt/(clip.startsWith('paw') ? .07 : .16));
     previousPose = sourcePose && blend < 1 ? blendPose(sourcePose, sample, smooth(blend, 0, 1)) : sample;
     ctx.clearRect(0,0,width,height);
@@ -289,16 +289,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       if (distance(grounded(), point) > 6) show(which, direction(point.x - pet.x, point.y - grounded().y));
     },
     roll(amount) {
-      if (clip !== 'roll' || !wheelTime) {
-        command('roll');
-        reverse = amount < 0;
-      } else if (reverse !== (amount < 0)) {
-        reverse = !reverse;
-        elapsed = Math.max(0, span() - elapsed);
-      }
-      const now = performance.now();
-      rollSpeed = 1 + Math.min(1.6, Math.abs(amount)/Math.max(16, now-wheelTime)*.55);
-      wheelTime = now;
+      if (clip !== 'roll') command('roll');
+      elapsed = wheel.push(amount, elapsed, span());
     },
     shake(name) { if (clip !== 'spinFall') command(name); },
     grab(point) {

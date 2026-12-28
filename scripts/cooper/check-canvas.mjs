@@ -86,7 +86,8 @@ try {
     minimal.destroy();
     if (bare.width !== 300 || bare.style.width) throw Error('Canvas size was not restored');
     bare.remove();
-    const cursor = mountCooperCursor({ size: 64 });
+    let mirrored;
+    const cursor = mountCooperCursor({ size: 64, onPose: pose => { mirrored = pose; } });
     const overlay = document.querySelector('.cooper-cursor');
     for (const [button, action] of [[0, 'pawLeft'], [1, 'pawBoth'], [2, 'pawRight']]) {
       const event = new PointerEvent('pointerdown', { pointerType: 'mouse', clientX: 636, clientY: 476, cancelable: true, button });
@@ -110,9 +111,30 @@ try {
         getComputedStyle(document.elementFromPoint(636, 476)).cursor !== 'none') {
       throw Error('Switching cursor mode lost the current pointer, size or action');
     }
+    if (mirrored?.action !== 'meow') throw Error('Cursor preview lost its live pose');
+    const observe = (event, clip) => {
+      if (!document.body.dispatchEvent(event) || overlay.hidden || overlay.dataset.clip !== clip) {
+        throw Error('Expected passive ' + event.type + ' to show ' + clip);
+      }
+    };
+    const mouse = { pointerType: 'mouse', clientX: 636, clientY: 476, cancelable: true };
+    cursor.command('sleep');
+    observe(new PointerEvent('pointermove', { ...mouse, clientX: 635 }), 'sleep');
+    observe(new PointerEvent('pointermove', { ...mouse, clientX: 590 }), 'wake');
+    observe(new KeyboardEvent('keydown', { key: 'AudioVolumeUp', bubbles: true, cancelable: true }), 'meow');
+    observe(new WheelEvent('wheel', { ctrlKey: true, deltaY: 30, cancelable: true }), 'meow');
+    observe(new WheelEvent('wheel', { deltaX: -2, deltaMode: 1, cancelable: true }), 'roll');
+    observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
+    // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.
+    observe(new DragEvent('dragstart', mouse), 'pawRight');
+    document.body.dispatchEvent(new PointerEvent('pointercancel', mouse));
+    observe(new DragEvent('dragover', mouse), 'stretch');
+    if (!overlay.dataset.holding) throw Error('Native drag did not keep the paws extended');
+    observe(new DragEvent('drop', mouse), 'idle');
+    if (overlay.dataset.holding) throw Error('Cooper is still holding after drop');
     document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
     document.body.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', clientX: 636, clientY: 476 }));
-    if (!overlay.hidden || document.querySelector('[data-cooper-cursor-active]')) throw Error('Touch kept a mouse cursor');
+    if (!overlay.hidden || mirrored !== null || document.querySelector('[data-cooper-cursor-active]')) throw Error('Touch kept a mouse cursor');
     cursor.destroy();
     document.body.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }));
     if (overlay.isConnected || document.querySelector('[data-cooper-cursor-active]')) throw Error('Cursor unmount failed');

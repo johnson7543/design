@@ -3,6 +3,42 @@ type Sample = Point & { time: number };
 type Paw = 'pawLeft' | 'pawRight' | 'pawBoth';
 type Shake = 'purr360' | 'spinFall';
 
+// Shared timing for the app cursor and the dedicated canvas, in seconds.
+export const rest = { face: .5, sit: 1, lieDown: 2.2 };
+export const pawFor = (event: PointerEvent): Paw =>
+  event.button === 1 ? 'pawBoth' : event.button === 2 || event.ctrlKey ? 'pawRight' : 'pawLeft';
+
+export function wheelAmount(event: WheelEvent, height: number) {
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  return delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1);
+}
+
+/** Keep the same pose when reversing mid-roll, including on a trackpad. */
+export class WheelRoll {
+  private last = 0;
+  private reverse = false;
+  speed = 1;
+
+  reset() {
+    this.last = 0;
+    this.reverse = false;
+    this.speed = 1;
+  }
+
+  push(amount: number, elapsed: number, duration: number) {
+    const now = performance.now();
+    const interval = this.last ? Math.max(16, now - this.last) : 80;
+    this.speed = 1 + Math.min(1.6, Math.abs(amount) / interval * .55);
+    if (this.last && this.reverse !== (amount < 0)) elapsed = Math.max(0, duration - elapsed);
+    this.reverse = amount < 0;
+    this.last = now;
+    return elapsed;
+  }
+
+  continuing(now: number) { return this.last > 0 && now - this.last < 160; }
+  time(elapsed: number, duration: number) { return this.reverse ? duration - elapsed : elapsed; }
+}
+
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const delta = (to: Point, from: Point) => ({ x: to.x - from.x, y: to.y - from.y });
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
@@ -142,8 +178,7 @@ export function bindGestures(stage: HTMLElement, handlers: GestureHandlers) {
     }
     event.preventDefault();
     stage.focus({ preventScroll: true });
-    handlers.paw(event.button === 1 ? 'pawBoth' : event.button === 2 || event.ctrlKey ? 'pawRight' : 'pawLeft',
-      point, !!toy);
+    handlers.paw(pawFor(event), point, !!toy);
   }
   function move(event: PointerEvent) {
     if (handlers.paused()) return;
@@ -217,8 +252,8 @@ export function bindGestures(stage: HTMLElement, handlers: GestureHandlers) {
   stage.addEventListener('wheel', event => {
     if (handlers.paused() || event.ctrlKey || holding) return;
     event.preventDefault();
-    const amount = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    if (amount) handlers.roll(amount * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1));
+    const amount = wheelAmount(event, stage.clientHeight);
+    if (amount) handlers.roll(amount);
   }, { ...options, passive: false });
   stage.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }, options);
   window.addEventListener('keydown', e => {

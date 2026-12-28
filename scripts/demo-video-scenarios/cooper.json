@@ -2,7 +2,7 @@
   "version": 1,
   "id": "cooper",
   "product": "Cooper",
-  "description": "Play with Cooper. Show the two-paw leap, meow, roll and purring spin. Frame the mat and yarn while the real controls stay outside the crop.",
+  "description": "Play with Cooper. Show the two-paw leap, meow, roll and purring spin. Frame Cooper and the yarn on the Spring stage with the controls outside the crop.",
   "route": "/cooper",
   "windowTitle": "Cooper — Design",
   "readySelector": "canvas.cooper-play[data-clip]",

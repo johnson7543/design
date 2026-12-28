@@ -3,7 +3,7 @@ import { MousePointer2 } from 'lucide-react';
 import { Cooper, actions as clips, type Action as Clip, type Coat, type Command,
   type CooperAudio, type CooperHandle, type PlayFrame, type Selection } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
-import { Blanket, Preview } from './Preview';
+import { Preview } from './Preview';
 
 export interface ViewProps {
   coat: Coat;
@@ -63,7 +63,6 @@ export function Playground({ coat, menu, paused, reduced, onStrip, audio, meowRe
     : pose.clip === 'sit' || sleeping ? 'lieDown' : pose.clip;
   return <>
     <div className="cooper-scene">
-      <Blanket />
       <Cooper ref={player} className="cooper-play" coat={coat} bones={bones} audio={audio}
         paused={paused} globalKeys onChange={setPose}
         aria-label="Guide Cooper with the pointer, a finger, or arrow keys. Press Space for both paws, L to load and B for bones." />

@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { buildModule, cooperModulePlugin } from './module.mjs';
@@ -11,6 +11,8 @@ await writeFile(join(dest, 'cooper.js'), engine.code);
 
 const result = await build({
   configFile: false,
+  // The offline page only uses the Spring palette. Keep the 3D player out of its build.
+  resolve: { alias: { designqr: resolve('packages/designqr/src/designs/tree/themes.ts') } },
   plugins: [react(), cooperModulePlugin(engine)],
   publicDir: false,
   define: { 'process.env.NODE_ENV': '"production"' },

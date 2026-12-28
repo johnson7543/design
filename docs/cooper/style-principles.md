@@ -7,7 +7,7 @@ Scope: The procedural Canvas character, app cursor, `/cooper` and the offline pl
 
 ## Intent
 
-Follow the [Cat Cursor reference](https://cat-cursor-xi.vercel.app/#play)
+Follow the [Cat Cursor reference](https://www.catcursor.space/)
 for the compact body, full cheeks, pointed ears and tapered tail. A thin white
 border follows the whole silhouette. Use solid fur for the ears and paws.
 Reserve subtle creases for overlaps along the cheeks, limbs and tail. Omit
@@ -17,7 +17,8 @@ Two hollow gold rings are the only marks on the resting face. Use curved
 lids for blinks, purrs and sleep. Show the mouth, tongue and two upper fangs
 only during a meow or a waking yawn. Keep the rings readable at cursor size.
 
-Turn continuously in the playground. Use the same rig at all eight compass
+Turn continuously in the playground. Curve the raised tail out to the side
+to keep it visible beside the ears from the front. Use the same rig at all eight compass
 angles to preserve the asymmetric tail and paw movements. A cocoa coat with
 blue eyes is available as a one-click preview. Keep black as the default.
 
@@ -31,21 +32,22 @@ Leave room for the full reach of each effect, including the side angles.
 ## Layout and responsive behavior
 
 Use the [shared demo layout](../global-standards/demo-ui.md). Keep the header
-and playground controls outside the pointer surface. The blue checked
-blanket and embroidered daisies recall the fleece and umbrella in the photos.
-Center Cooper on the oval mat looking toward the ball of yarn. The backdrop
-stays fixed as the cat moves. Keep shadows, props and scenery out of the
-transparent strip downloads. Draw the interactive cat, yarn and shadows on
-a transparent canvas over a separate static mat. Place the twelve illustrated
+and playground controls outside the pointer surface. Use the same Spring
+sky and radial gradient as Pullground Classic for Playground and Cursor.
+Center Cooper with the yarn to the right. Draw both and their shadows on
+the transparent canvas. Keep shadows, props and the background out of the
+transparent strip downloads. Place the twelve illustrated
 actions below the mode switch, coat control and Export in four columns. Use three
 columns at 640 px and below. At heights up to 500 px let actions scroll in
 a single row to leave room for the cat.
 
-Cursor replaces the yarn surface with a size slider on the mat. Place
-**Replace cursor** and **Beside cursor** above the four actions in the
-shared panel. The live pointer can cross the header, mat and panel.
-For touch, keyboard and reduced motion, show a preview on the mat with
-a point or arrow to illustrate the selection. Below 420 px, shorten
+In Cursor, show a larger view of the live pose in the center of the stage.
+Use the same pose for each frame, including held paws and reversed rolls.
+Place **Replace cursor**, **Beside cursor** and the size slider above the
+four actions in the shared panel. At 640 px and below the slider gets its own row.
+The live pointer can cross the header, stage and panel. For touch, keyboard
+and reduced motion, show a magnified sample with a point or arrow to
+illustrate the selection. Below 420 px, shorten
 Playground to Play and omit the view icons. At heights up to 370 px,
 let the cursor preview and panel scroll together.
 
@@ -58,8 +60,8 @@ inspector scrolls vertically. Only the filmstrip scrolls horizontally.
 
 | Component | Contract |
 | --- | --- |
-| [React components](../../packages/cooper/src/Cooper.tsx) | The interactive canvas fills the host width and defaults to 360 px tall. Standalone animation uses a 20 by 19 cell. Both allow host sizing and preserve a transparent backdrop. Keep the blanket, controls and dialog in the demo. |
-| [App cursor](../../packages/cooper/src/cursor.ts) | Mount a single fixed, transparent canvas outside the app layout. Replace mode centers a gold point at the mouse coordinates and enlarges it on links and buttons. Beside mode preserves the native pointer and leaves extra space for it. In both modes, ease Cooper to the opposite side near the viewport edges. |
+| [React components](../../packages/cooper/src/Cooper.tsx) | The interactive canvas fills the host width and defaults to 360 px tall. Standalone animation uses a 20 by 19 cell. Both allow host sizing and preserve a transparent backdrop. Keep the Spring stage, controls and dialog in the demo. |
+| [App cursor](../../packages/cooper/src/cursor.ts) | Mount a single fixed, transparent canvas outside the app layout. In Replace mode let Cooper follow the gold point and strike it with the selected paw. Keep the point at the exact mouse coordinates and enlarge it over links and buttons. Beside mode leaves room for the native pointer. Keep Cooper in view near the viewport edges. |
 | [Playground](../../src/cooper/Playground.tsx) | Follow the pointer or touch drag in eight directions. Select the active action and switch Rest to Wake during a nap. Animate thumbnails on hover and keyboard focus. Show touch labels for coarse pointers. |
 | [Drawing](../../packages/cooper/src/canvas/draw.ts) | Compute poses from time, project at 22 degrees and draw the merged silhouette, depth-tested creases, facial features and upright effects. Scale the backing buffer with device pixel ratio. |
 | [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both modes. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
@@ -74,11 +76,16 @@ and keep the overlay out of focus order, hit testing and the accessibility
 tree. Default to `replace`. Switching to `beside` restores the native
 pointer and clears the gold point immediately, including under a stationary
 mouse. Keep the current animation and size while switching modes.
-Mouse movement, clicks, wheel and shakes animate Cooper silently.
+Movement controls the walk or run. Left, right and middle clicks swat with
+the corresponding paws. Hold a stretch during primary-button drags over
+five pixels and browser drag-and-drop. Release on pointer up, drop or drag end.
+Scroll on either axis to roll, reverse to unwind and shake to purr or tumble.
+Volume keys delivered by the browser trigger a meow. The provider is silent
+by default. The demo shares its sound control with Playground.
 Preserve native text editing, custom cursors, dragging, menus and scrolling.
 Keep touch, pen, forced colors and reduced motion on the system pointer.
 An explicit `data-cooper-cursor="native"` also preserves the host pointer.
-Hide the overlay on Tab, blur, document exit and native drag. Disable it
+Hide the overlay on Tab, blur and document exit. Disable it
 during Export. Clean up cursor styling, animation and listeners on unmount.
 
 The following interaction table applies to the dedicated playground.
@@ -105,8 +112,10 @@ independently of the ball. The playground handles input within the page.
 | Dizzy tumble | Shake quickly with wider strokes. | Make fast, wide reversals. |
 | Rest and wake | Stay still or select Rest. Move to wake. | Tap Rest, then tap or drag to wake. |
 
-Cooper sits after 1.35 seconds of inactivity, starts lying down after
-3.2 seconds and sleeps at the end of that action. Escape returns to idle.
+In both views Cooper faces forward after half a second, sits after one
+second, starts lying down at 2.2 seconds and sleeps at the end of that action.
+Ignore cursor jitter under five pixels during a nap. A large move shortens
+the wake animation. Escape returns to idle.
 The speaker button and M mute or restore in-page sound. Unlock sound on
 user interaction and remember volume locally where storage is available.
 

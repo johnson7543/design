@@ -33,6 +33,6 @@ the shared seasonal runtime preset.
 
 The recorded Pullground preview preserves its [Classic game palette and
 Spring stage](../pullground/color-mappings.md). Cooper's preview uses the
-[black coat, blue checks and cream mat](../cooper/color-mappings.md).
+[black coat, coral yarn and Spring stage](../cooper/color-mappings.md).
 Recordings retain their product colors. Preview frames and focus indicators
 use the platform roles above.

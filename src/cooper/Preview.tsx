@@ -1,31 +1,6 @@
 import { displayName, directions } from './labels';
-import { memo, useLayoutEffect, useRef } from 'react';
-import { CooperAnimation, sampleTime, drawCooperRug, type Action, type Coat } from '@johnson7543/cooper';
-
-function context(canvas: HTMLCanvasElement) {
-  const scale = window.devicePixelRatio || 1;
-  const w = Math.round(canvas.clientWidth*scale), h = Math.round(canvas.clientHeight*scale);
-  if (!w || !h) return;
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, w, h);
-  return ctx;
-}
-
-export function Blanket() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const canvas = ref.current!;
-    const resize = new ResizeObserver(() => {
-      const ctx = context(canvas);
-      if (ctx) drawCooperRug(ctx);
-    });
-    resize.observe(canvas);
-    return () => resize.disconnect();
-  }, []);
-  return <canvas ref={ref} className="cooper-rug" aria-hidden="true" />;
-}
+import { memo } from 'react';
+import { CooperAnimation, sampleTime, type Action, type Coat } from '@johnson7543/cooper';
 
 interface Props {
   clip: Action;

@@ -62,11 +62,11 @@ try {
     await page.click(`[data-action="${action}"]`);
     await waitForClip(clip);
   };
-  async function shake(width, duration, count) {
+  async function shake(width, duration, count, cursor = false) {
     // Supply the same timed mouse trace irrespective of how fast CI paints.
-    await page.evaluate(({ width, duration, count }) => {
-      const stage = document.querySelector('.cooper-play');
-      stage.dispatchEvent(new PointerEvent('pointerleave'));
+    await page.evaluate(({ width, duration, count, cursor }) => {
+      const stage = document.querySelector(cursor ? '.cooper-cursor-stage' : '.cooper-play');
+      stage.dispatchEvent(new PointerEvent(cursor ? 'pointerout' : 'pointerleave'));
       for (let i = 0; i <= count; i++) {
         const event = new PointerEvent('pointermove', {
           clientX: 420 + (i%2)*width, clientY: 250, pointerType: 'mouse', pointerId: 1,
@@ -74,7 +74,7 @@ try {
         Object.defineProperty(event, 'timeStamp', { value: performance.now() + i*duration });
         stage.dispatchEvent(event);
       }
-    }, { width, duration, count });
+    }, { width, duration, count, cursor });
   }
   async function load(url, width, height) {
     await page.setViewport({ width, height, deviceScaleFactor: 1, hasTouch: width <= 390 });
@@ -103,6 +103,9 @@ try {
 
   await load(origin + '/cooper', 1440, 900);
   await fit();
+  const background = () => page.$eval('.cooper', node => getComputedStyle(node).backgroundImage);
+  const spring = await background();
+  assert.match(spring, /radial-gradient\(circle at 50% 30%/);
   await page.mouse.move(1330, 505);
   await waitForClip('run');
   await waitForClip('walk');
@@ -200,9 +203,47 @@ try {
   await page.mouse.move(620, 340);
   await page.waitForSelector('.cooper-cursor:not([hidden])');
   await fit();
+  assert.equal(await background(), spring);
   assert.equal(await page.$('.cooper-play'), null);
   const modes = '[aria-label="Cursor mode"]';
+  const cursorClip = clip => page.waitForSelector('.cooper-cursor:not([hidden])[data-clip="' + clip + '"]', { timeout: 5000 });
+  async function cursorGestures() {
+    await page.mouse.move(495, 312);
+    await page.mouse.down();
+    await cursorClip('pawLeft');
+    await page.mouse.move(575, 365, { steps: 5 });
+    await cursorClip('stretch');
+    await page.waitForSelector('.cooper-cursor[data-holding]');
+    await page.waitForFunction(() => {
+      const mirror = document.querySelector('.cooper-mirror');
+      return mirror.getContext('2d').getImageData(0, 0, mirror.width, mirror.height).data.some(n => n);
+    });
+    await page.mouse.up();
+    await cursorClip('idle');
+    assert.equal(await page.$('.cooper-cursor[data-holding]'), null);
+    await page.mouse.wheel({ deltaX: -110 });
+    await cursorClip('roll');
+    await page.keyboard.press('=');
+    await cursorClip('meow');
+  }
   assert.equal(await page.$eval(modes + ' [aria-pressed="true"]', node => node.textContent), 'Replace cursor');
+  await cursorGestures();
+  await page.keyboard.press('l');
+  await cursorClip('loading');
+  await page.keyboard.press('Escape');
+  await cursorClip('idle');
+  await cursorClip('sit');
+  await cursorClip('lieDown');
+  await cursorClip('sleep');
+  await page.mouse.move(575, 366);
+  await cursorClip('sleep');
+  await page.mouse.move(722, 410);
+  await cursorClip('wake');
+  await shake(60, 200, 3, true);
+  await cursorClip('purr360');
+  await settle(2100);
+  await shake(158, 65, 4, true);
+  await cursorClip('spinFall');
   await page.click('[aria-label="Cursor actions"] button:first-child');
   await page.waitForSelector('.cooper-cursor[data-clip="meow"]');
   await page.hover('[aria-label="Cursor size"]');
@@ -215,6 +256,7 @@ try {
   await page.click(modes + ' button:last-child');
   assert.equal(await page.$('[data-cooper-cursor-active]'), null);
   assert.equal(await page.$eval(modes + ' [aria-pressed="true"]', node => node.textContent), 'Beside cursor');
+  await cursorGestures();
   await page.hover('.share-icon-btn');
   assert.notEqual(await page.$eval('.share-icon-btn', node => getComputedStyle(node).cursor), 'none');
   await page.waitForSelector('.cooper-cursor:not([hidden])');

@@ -1,4 +1,4 @@
-import { between, clamp, mix, type PetPose, type Point, type Vec } from './motion.js';
+import { between, clamp, mix, smooth, type PetPose, type Point, type Vec } from './motion.js';
 
 export const spec = {
   elevation: 22,
@@ -95,19 +95,25 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   });
 
   const tail: Point[] = [];
-  let knot = world(add(p.pelvis, [0,.19,-.42]));
+  let knot = world(add(p.pelvis, [0,-.12,-.42]));
   const { phase, lift, ground, nest, curl } = p.tail;
+  // Curve around the haunch before raising the tip. The sweep is widest
+  // when Cooper faces the pointer so the tail stays clear of the ears.
+  const sweep = smooth(lift, 0, .55)*(.15 + .7*Math.max(0, cos(p.root.yaw))**4);
   for (let i=0; i<spec.tailN; i++) {
     const f = i/(spec.tailN-1);
     const radius = mix(spec.tailRoot, spec.tailTip, f);
     knot[1] = Math.max(radius, knot[1]);
     tail.push(project(knot));
     const wag = sin(phase - f*2.37);
-    const angle = lift + 1.03*sin(f*Math.PI*.89) + .14*sin(phase - f*3);
+    const angle = lift + 1.03*sin(f*Math.PI*.89) + .14*sin(phase - f*3)
+      - 3.25*sweep*(1 - smooth(f, .42, .8));
     const az = 1.05 + curl*f + .16*wag;
     const dip = -.88 + 1.41*f + .43*p.tuck - .32*nest*f;
-    const tangent = rotate([mix(-.08 + .08*f + .27*wag, sin(az)*cos(dip), ground),
-      mix(sin(angle), sin(dip), ground), -mix(cos(angle), cos(az)*cos(dip), ground)]);
+    const side = -sweep*(1 - .94*smooth(f, .6, 1)) + (.23 - .19*sweep)*wag;
+    const arc = sqrt(1-side*side);
+    const tangent = rotate([mix(side, sin(az)*cos(dip), ground),
+      mix(arc*sin(angle), sin(dip), ground), -mix(arc*cos(angle), cos(az)*cos(dip), ground)]);
     if (knot[1] <= radius + .05) tangent[1] = Math.max(tangent[1], 0);
     knot = add(knot, scale(unit(tangent), spec.tailLength/(spec.tailN-1)));
   }

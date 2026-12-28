@@ -16,7 +16,7 @@ In the Design workspace, `npm run pack:cooper` writes that archive to `artifacts
 
 Wrap your app once, above its router. Choose how Cooper appears with the `mode` prop.
 
-- **Replace cursor** (`mode="replace"`, the default) hides the mouse pointer and draws a gold point at the exact click location. The point expands over links and buttons.
+- **Replace cursor** (`mode="replace"`, the default) hides the mouse pointer and draws a gold point under the front paws. The point stays at the exact click location as Cooper catches up. It expands over links and buttons.
 - **Beside cursor** (`mode="beside"`) keeps the browser's pointer visible. Cooper walks alongside it with space for the arrow or hand.
 
 Change `mode` at any time to switch in place. The provider mounts a small transparent canvas in the page body. It adds no layout wrapper and requires no separate CSS import.
@@ -38,7 +38,17 @@ export default function App() {
 }
 ```
 
-Replace `<Greeting />` with your app. The cursor works without calling the hook. Move the mouse to walk or run, click for a paw, scroll to roll or shake to purr or tumble. Both modes are silent and observe events passively, leaving clicks, drags, scrolling, context menus and keyboard input to your app.
+Replace `<Greeting />` with your app. The cursor works without calling the hook. Both modes observe events passively, leaving clicks, drags, scrolling, context menus and keyboard input to your app.
+
+| Input | Cooper's reaction |
+| --- | --- |
+| Move slowly or quickly | Walk or run in the direction of travel |
+| Left, right or middle click | Swat with the left paw, right paw or both paws. Ctrl-click also uses the right paw. |
+| Drag with the primary button | Hold on with both front paws until release, including during native drag-and-drop |
+| Scroll horizontally or vertically | Roll in the scroll direction at a speed that follows the wheel or trackpad |
+| Shake gently or quickly | Purr and turn, or get dizzy and tumble |
+| Pause, then move | Sit, lie down and sleep. Tiny movements let Cooper keep sleeping. A large movement wakes Cooper quickly. |
+| Volume key | Meow when the browser receives the key event. Some systems handle these keys before they reach the page. |
 
 | Provider prop | Behavior |
 | --- | --- |
@@ -47,6 +57,8 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 | `size` | Drawing cell width in CSS pixels, default 72, clamped to 32–256 |
 | `coat` | `"black"`, `"cocoa"` or a custom `Coat` |
 | `bones` | Show the skeleton |
+| `audio` | Optional `CooperAudio` for sound effects after user input. The cursor is silent by default. The owner closes the shared instance. |
+| `onPose` | Receive a `PetPose` on each painted frame, or `null` when hidden. Draw it on a second canvas with `drawCooper(ctx, { pose })`. |
 | `reducedMotion` | Use the native cursor when true. Defaults to the system setting. |
 
 `useCooper()` returns the provider's `mode`, `enabled` setting and a `command(action)` function. Commands affect the visible cursor. Pointer movement and animation frames stay outside React state.

@@ -21,7 +21,7 @@ export interface CooperProviderProps extends Omit<CursorOptions, 'coat'> {
 
 /** Wrap the app once. The cursor lives outside the app's layout and never receives input. */
 export function CooperProvider({ children, enabled = true, mode = 'replace', coat = 'black', size,
-  bones, reducedMotion }: CooperProviderProps) {
+  bones, reducedMotion, audio, onPose }: CooperProviderProps) {
   const parent = useContext(CursorContext);
   const cursor = useRef<ReturnType<typeof mountCooperCursor> | null>(null);
   useLayoutEffect(() => {
@@ -34,8 +34,8 @@ export function CooperProvider({ children, enabled = true, mode = 'replace', coa
     };
   }, [enabled, parent]);
   useLayoutEffect(() => {
-    cursor.current?.configure({ mode, coat: palette(coat), size, bones, reducedMotion });
-  }, [enabled, parent, mode, coat, size, bones, reducedMotion]);
+    cursor.current?.configure({ mode, coat: palette(coat), size, bones, reducedMotion, audio, onPose });
+  }, [enabled, parent, mode, coat, size, bones, reducedMotion, audio, onPose]);
   const controls = useMemo<CooperCursorControls>(() => ({
     enabled, mode, command(action) { cursor.current?.command(action); },
   }), [enabled, mode]);

@@ -4,14 +4,14 @@ Cooper is a black cat drawn in real time with Canvas 2D. The [Playground,
 Cursor and Inspector views](../../src/cooper/CooperPage.tsx) at `/cooper` share a procedural
 rig with 16 actions, continuous rotation and eight compass presets. The seven
 local photos inform Cooper's proportions and expressions. The
-[Cat Cursor playground](https://cat-cursor-xi.vercel.app/#play) and its
-[JavaScript](https://cat-cursor-xi.vercel.app/app.js) informed the gestures
-and projection approach. Cooper runs entirely from local code and bundled sound.
+[Cat Cursor website](https://www.catcursor.space/) and its
+[playground](https://play.catcursor.space/) informed the gestures and
+timing. Cooper runs entirely from local code and bundled sound.
 
 | Document | Status | Purpose |
 | --- | --- | --- |
 | [Interface style principles](style-principles.md) | Active | Likeness, stage, gesture table, timing and inspection |
-| [Color mappings](color-mappings.md) | Active | Coats, facial details, bones, textiles and controls |
+| [Color mappings](color-mappings.md) | Active | Coats, facial details, bones, stage and controls |
 
 ## Use Cooper in React
 
@@ -24,7 +24,9 @@ download `cooper.tgz`. With the archive in the consuming project's root, run
 
 Choose **Cursor** to try Cooper across the page. **Replace cursor** uses
 Cooper and a gold click point. **Beside cursor** keeps your usual pointer
-and places Cooper next to it. Wrap the app once, above its routes, to keep
+and places Cooper next to it. Both modes show the same pose enlarged on
+the demo stage. Drag to hold, scroll in either direction to roll or shake
+the pointer gently to purr. Wrap the app once, above its routes, to keep
 Cooper active during navigation.
 
 ```tsx

@@ -1,7 +1,4 @@
 .cooper {
-  --cooper-sky: #a9cdd9;
-  --cooper-knit: #759db0;
-  --cooper-shade: #29445f;
   --cooper-header: 82px;
   --cooper-rail: calc(282px + env(safe-area-inset-bottom, 0px));
   --cooper-inspector: calc(374px + env(safe-area-inset-bottom, 0px));
@@ -11,35 +8,7 @@
 }
 
 .cooper[data-view="Play"] {
-  background: linear-gradient(125deg, #d9ebf8, var(--cooper-sky));
-  isolation: isolate;
-}
-.cooper-blanket {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  pointer-events: none;
-  z-index: -1;
-}
-.cooper-blanket::before, .cooper-blanket::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-.cooper-blanket::before {
-  --stripe: color-mix(in srgb, var(--cooper-knit) 14%, transparent);
-  --selvedge: color-mix(in srgb, var(--cooper-knit) 20%, transparent);
-  --check: transparent 0 48%, var(--selvedge) 48% 49%, transparent 49% 52%, var(--stripe) 52% 96%, transparent 96% 99%, var(--selvedge) 99%;
-  background: linear-gradient(var(--check)), linear-gradient(90deg, var(--check));
-  background-size: clamp(110px, 12vw, 180px) clamp(90px, 9vw, 136px);
-  background-position: center;
-  transform: rotate(-10deg) scale(1.5);
-}
-.cooper-blanket::after {
-  background:
-    radial-gradient(ellipse at 52% 45%, #fff9f780, transparent 72%),
-    linear-gradient(132deg, #fffaf37a 12%, transparent 14% 19%, #fffaf359 22% 37%, transparent 40% 68%, #fffaf352 71% 82%, transparent 85%),
-    repeating-linear-gradient(28deg, #ffffff14 0 1px, transparent 1px 3px);
+  background: radial-gradient(circle at 50% 30%, var(--cooper-sky-top), var(--cooper-sky-bottom));
 }
 .cooper[data-view="Dark"] { background: #0f172a; }
 .cooper[data-view="Checker"] {
@@ -54,16 +23,6 @@
 .cooper-scene { overflow: clip; }
 .cooper-play { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
 .cooper-play:focus-visible { outline: 2px solid var(--qr-focus-color); outline-offset: -4px; }
-.cooper-rug {
-  position: absolute;
-  top: 59%;
-  left: 50%;
-  width: min(860px, 92vw, 133cqh);
-  aspect-ratio: 800 / 420;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 14px 12px #29445f29) drop-shadow(0 3px 1px #29445f26);
-}
 .cooper-preview, .cooper-film canvas { display: block; width: 100%; aspect-ratio: 20 / 19; pointer-events: none; }
 .cooper-volume { position: relative; }
 .cooper-level {
@@ -108,7 +67,7 @@
   justify-content: center;
   text-align: center;
   gap: var(--space-2);
-  color: var(--cooper-shade);
+  color: var(--qr-ink);
   font-size: var(--qr-control-font-size);
   font-weight: 500;
   line-height: 1.5;
@@ -211,29 +170,25 @@
   white-space: nowrap;
 }
 
-.cooper-cursor-stage { bottom: calc(244px + env(safe-area-inset-bottom, 0px)); }
-.cooper-cursor-stage .cooper-rug, .cooper-cursor-sample { top: 50%; }
-.cooper-cursor-sample {
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%, -50%);
+.cooper-cursor-stage {
+  bottom: calc(218px + env(safe-area-inset-bottom, 0px));
   display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  color: var(--cooper-shade);
+  place-items: center;
 }
-.cooper-cursor-sample h2 {
-  margin: 0;
-  font-size: clamp(1rem, 4.5vw, 1.55rem);
-  letter-spacing: -.03em;
-  white-space: nowrap;
+.cooper-mirror, .cooper-cursor-preview {
+  grid-area: 1 / 1;
+  pointer-events: none;
 }
-.cooper-cursor-preview { position: relative; max-width: min(34vw, 32cqh); }
+.cooper-mirror { width: min(455px, 88vw, 100cqh); aspect-ratio: 20 / 19; }
+.cooper-cursor-preview {
+  position: relative;
+  width: calc(min(455px, 88vw, 94cqh) * var(--cooper-preview-scale));
+}
 .cooper-cursor-preview[data-mode="replace"]::before {
   content: "";
   position: absolute;
-  left: 11%;
-  top: 9%;
+  left: 50%;
+  top: 88%;
   transform: translate(-50%, -50%);
   width: 8px;
   height: 8px;
@@ -244,21 +199,25 @@
 }
 .cooper-cursor-preview svg {
   position: absolute;
-  left: calc(11% - 14px);
-  top: calc(9% - 14px);
+  right: 77%;
+  top: 70%;
   fill: #000000;
   stroke: #fffcfa;
 }
-.cooper-cursor-sample label {
+.cooper-cursor-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 35%;
+  align-items: center;
+  gap: var(--qr-control-gap);
+}
+.cooper-size {
   display: flex;
   align-items: center;
   gap: var(--qr-control-gap);
   font-size: var(--qr-control-font-size);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  color: var(--qr-ink-muted);
 }
-.cooper-cursor-sample input { width: min(34vw, 160px); height: 24px; accent-color: var(--qr-accent); }
-.cooper-cursor-sample output { width: 6ch; white-space: nowrap; }
+.cooper-size > span:first-child { display: none; }
 
 .cooper-formats { margin-bottom: var(--space-2); }
 .cooper-downloads { margin-bottom: var(--space-4); }
@@ -313,10 +272,9 @@
     --cooper-inspector: calc(294px + env(safe-area-inset-bottom, 0px));
   }
   .cooper-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .cooper-rug { width: min(109vw, 126cqh); }
-  .cooper-cursor-stage { bottom: calc(178px + env(safe-area-inset-bottom, 0px)); }
-  .cooper-cursor-sample { gap: var(--space-1); }
-  .cooper-cursor-sample input { width: 29vw; }
+  .cooper-cursor-settings { grid-template-columns: minmax(0, 1fr); }
+  .cooper-size > span:first-child { display: inline; }
+  .cooper-cursor-stage { bottom: calc(212px + env(safe-area-inset-bottom, 0px)); }
   .cooper-thumbnail { height: 30px; width: 30px; margin-inline: -3px -1px; }
   .cooper-hint { padding-inline: var(--space-1); }
   .cooper-film button { width: 46px; }
@@ -324,6 +282,7 @@
   .cooper-picker select { min-width: 0; }
 }
 @media (max-width: 419px) {
+  .cooper [aria-label="Cursor actions"] .cooper-thumbnail,
   .cooper .design-type-tabs svg, .cooper-long-label { display: none; }
 }
 @media (max-width: 379px) {
@@ -339,9 +298,6 @@
   .cooper-hint { display: none; }
   .cooper .cooper-scene { bottom: 170px; }
   .cooper .cooper-cursor-stage { bottom: calc(212px + env(safe-area-inset-bottom, 0px)); }
-  .cooper-cursor-stage .cooper-rug { width: min(92vw, max(380px, 145cqh)); max-height: 98cqh; }
-  .cooper-cursor-sample { gap: var(--space-1); }
-  .cooper-cursor-sample h2 { font-size: 1rem; }
   .cooper-inspect { position: relative; inset: auto; margin-top: var(--cooper-header); flex: 0 0 165px; }
   .cooper:has(.cooper-inspect) .demo-controls { position: relative; inset: auto; margin: var(--space-2) auto; transform: none; }
 }

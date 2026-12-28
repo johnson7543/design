@@ -15,14 +15,13 @@ and [styles](../../src/cooper/cooper.css) assign colors from the
 | Cocoa coat | `#3f352b`, `#c6ae8d`, `#88eeff`, `#eed883` | Alternate fur, creases, eye rings and eyelids |
 | Contours | `#bfbfbc`, `#fffcfa` | Subtle overlap lines on black fur and the outer border on both coats |
 | Eyes | `#fbbf24`, `#000000` | Gold rings, curved lids and spirals on the black coat, black pupils on both coats |
-| [Cursor point](../../packages/cooper/src/cursor.ts) | `#fbbf24`, `#000000`, `#fffcfa` | Replace mode uses a gold center with a black ring and paper rim. Beside mode preserves the system pointer. The [mat preview](../../src/cooper/CursorDemo.tsx) shows the same point or a black arrow with a paper rim. |
+| [Cursor point](../../packages/cooper/src/cursor.ts) | `#fbbf24`, `#000000`, `#fffcfa` | Replace mode uses a gold center with a black ring and paper rim. Beside mode preserves the system pointer. The [cursor preview](../../src/cooper/CursorDemo.tsx) shows the same point or a black arrow with a paper rim. |
 | Meow and yawn | `#8c2016`, `#f3aa96`, `#fffaf3` | Open mouth, tongue and fangs |
 | Action accents | `#000000`, `#fffcfa`, `#64585c`, `#3f352b`, `#908176`, `#fbbf24` | Lettering, balloon, impact ticks, sleepy Zs, loading, purr hearts, vibration and stars |
-| Checks and window light | `#a9cdd9`, `#759db0`, `#d9ebf8`, `#fff9f7`, `#fffaf3`, `#ffffff` | Woven stage background |
-| Mat | `#fffcfa`, `#f6f1e7`, `#fff9f1`, `#c6ae8d`, `#e8ddcf`, `#dacebc`, `#a9cdd9` | Oval wool surface, edge and stitches |
-| Embroidery | `#fffaf3`, `#c6ae8d`, `#e8a800`, `#eed883`, `#759db0` | Flowers and leaves |
+| Spring stage | `TREE_THEME_PRESETS.spring.skyTop`, `skyBottom` | Same radial gradient at 50% 30% as Pullground Classic, used for Playground, Cursor and the catalog recording |
+| Optional `drawCooperRug` artwork | `#fffcfa`, `#f6f1e7`, `#fff9f1`, `#c6ae8d`, `#e8ddcf`, `#dacebc`, `#a9cdd9`, `#fffaf3`, `#e8a800`, `#eed883`, `#759db0` | Standalone mat and embroidery available to package consumers |
 | Yarn | `#f3aa96`, `#ea6157`, `#bd3528`, `#8c2016`, `#f0ccbd`, `#c07a3a` | Ball and loose thread |
-| Shadows and hints | `#3f352b`, `#29445f` | Contact shadows, play guidance, cursor size label and inspector caption |
+| Shadows and hints | `#3f352b`, `--qr-ink`, `--qr-ink-muted` | Contact shadows, play guidance, cursor size label and inspector caption |
 | Skeleton | `#fbbf24`, `#40ad5a`, `#3a8ef5`, `#ea6157`, `#d98eaf` | Body, ears, left limbs, right limbs and tail in the [live Canvas overlay](../../packages/cooper/src/canvas/ink.ts) |
 | Joint markers | `#fffaf3`, `#0f172a` | Light centers and dark outlines on bones and joints |
 | Inspection | `--qr-surface-solid`, `#0f172a`, `#d8e5f0`, `#f4f8fc` | Light, dark and checkerboard backdrops |
@@ -30,4 +29,4 @@ and [styles](../../src/cooper/cooper.css) assign colors from the
 
 Canvas applies opacity to rim lines and soft shadows. Antialiasing and
 gradients derive from the approved bases. Transparent strip downloads omit
-the mat, shadows and inspection overlays.
+the stage, shadows and inspection overlays.
