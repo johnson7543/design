@@ -335,6 +335,15 @@ try {
     else await page.click(cursorTab);
     await page.waitForSelector('.cooper-cursor-stage .cooper-animation');
     await page.waitForSelector('.cooper-cursor[hidden]');
+    // A mounted canvas can still be blank. Compare two painted frames.
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('.cooper-watcher');
+      if (!canvas) return false;
+      const rect = canvas.getBoundingClientRect();
+      return canvas.width === Math.round(rect.width * devicePixelRatio) &&
+        canvas.height === Math.round(rect.height * devicePixelRatio) &&
+        canvas.getContext('2d').getImageData(canvas.width/2, canvas.height/2, 1, 1).data[3] > 0;
+    }, { timeout: 4000 });
     const seated = await image('.cooper-watcher');
     await page.mouse.move(30, 100);
     await settle(150);

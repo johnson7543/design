@@ -71,9 +71,12 @@ export function WatchingCooper({ coat, bones, paused, reduced }: Props) {
       draw(now);
       frame = requestAnimationFrame(tick);
     }
+    // Reduced motion has no animation loop. Paint the first frame during layout.
+    draw(previous, true);
     const observer = new ResizeObserver(() => {
+      const { width, height } = rect;
       measure();
-      draw(performance.now(), true);
+      if (rect.width !== width || rect.height !== height) draw(performance.now(), true);
     });
     observer.observe(area);
     if (!reduced) frame = requestAnimationFrame(tick);
