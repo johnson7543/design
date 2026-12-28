@@ -49,13 +49,20 @@ In Cursor, keep a separate [seated Cooper](../../packages/cooper/src/CooperWatch
 in the center of the stage. Turn the head toward the pointer, letting the
 shoulders follow. Keep the cat seated through cursor actions. Share the
 skeleton setting with the cursor. Freeze the pose for reduced motion and Export.
-Place **Replace cursor** and **Beside cursor** above the size control
-and the four actions. Give the slider a full row, with the pixel value,
+Place **Replace cursor** and **Beside cursor** above the size control.
+Give the slider a full row, with the pixel value,
 percentage and a reset button. Use the package limits of 32 and 256 CSS
 pixels. The default of 144 px represents 100%. Round the displayed
 percentage only. Reset is disabled at the default. Keep the seated Cooper
 at the same size. Short landscape layouts can place mode and size side by
 side and scroll the panel while the stage stays visible.
+
+Below the slider, show the **Cursor playbook** as two columns of
+gesture and animation pairs. Use the same 16 animation names as Playground.
+Highlight the current row from the provider's `onPose` callback and clear
+the highlight when the cursor hides. Keep the rows read-only and out of the
+tab order. A click anywhere in the list is an ordinary cursor gesture.
+Keep manual animation selection in Playground.
 
 The live pointer can cross the header, stage and panel. For touch, keyboard,
 native controls and reduced motion, show the package's `CooperAnimation`
@@ -111,12 +118,19 @@ Smooth the pointer speed and keep the stride in phase when switching between
 walking and running. Quicken the run as the pointer travels more body lengths
 per second, up to 4.6 strides per second. Keep the Playground run at 0.44 seconds
 per stride at 1×. Left, right and middle clicks swat with the corresponding
-paws. Hold a stretch during primary-button drags over five pixels and browser
-drag-and-drop. In both cursor modes, face the direction of travel and turn
-around the extended front paws as the drag changes direction. Keep the last
-heading through pauses and tiny pointer movements. Near a viewport edge,
-adjust Cooper's position without changing the heading or the grab point.
-Release on pointer up, drop or drag end.
+paws.
+
+For primary-button drags over five pixels and native drag-and-drop, show
+**Run** while the item moves. Advance the stride by distance relative to
+Cooper's size, with the same cadence limit as a free run. Drive the hind
+legs, hips and tail through the run cycle. Alternate short front steps so
+one paw always reaches the item. Use the planted paw to keep the grab point
+steady through turns. After 130 ms without movement, settle into **Stretch**
+with both paws extended. Keep the last heading through pauses and tiny
+pointer movements. Resume running as soon as the drag continues. In both
+cursor modes, adjust Cooper's position at viewport edges without changing
+the heading or grab point. Release on pointer up, drop or drag end.
+
 Scroll down or right to roll forward, up or left to roll backward.
 Face the viewer and tuck the chin, paws and tail for a head-over-heels turn.
 Stay tucked between turns. Reverse mid-roll to unwind from the current pose.
@@ -161,7 +175,7 @@ turns away.
 | Left paw | Left click | Tap |
 | Right paw | Right click or Ctrl-click | Hold for 480 ms or tap with two fingers |
 | Both paws | Middle click, Space or Enter on the stage | Tap with three fingers |
-| Drag yarn | Drag the ball to stretch, flick to release or click to bat it. | Drag, flick or tap the ball. |
+| Drag yarn | Run with the ball and stretch when it stops. Flick to release or click to bat it. | Drag, flick or tap the ball. |
 | Load | Focus the canvas and press L to toggle loading. It clears after four seconds. | Use a host control to trigger loading. |
 | Roll | Scroll down or right for a forward somersault, up or left for a backward one. Wheel speed controls playback. | Swipe with two fingers. |
 | Volume and meow | Use +, − or volume keys delivered by the browser. | Use a host control to trigger a meow. |

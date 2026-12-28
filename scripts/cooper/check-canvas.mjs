@@ -217,10 +217,10 @@ try {
     for (const mode of ['beside', 'replace']) {
       cursor.configure({ mode });
       let clientX = 552, clientY = 220;
-      const move = (dx, dy) => {
+      const move = (dx, dy, clip = 'run') => {
         clientX += dx;
         clientY += dy;
-        observe(new PointerEvent('pointermove', { ...mouse, clientX, clientY, buttons: 1 }), 'stretch');
+        observe(new PointerEvent('pointermove', { ...mouse, clientX, clientY, buttons: 1 }), clip);
       };
       observe(new PointerEvent('pointerdown', { ...mouse, clientX, clientY, buttons: 1 }), 'pawLeft');
       // Reverse without releasing and cross the edge where the idle cursor swaps sides.
@@ -228,20 +228,34 @@ try {
         move(dx, dy);
         await expectHeading(dx, dy);
       }
-      move(1, 0);
+      move(1, 0, 'stretch');
       await new Promise(resolve => setTimeout(resolve, 600));
       await expectHeading(-30, 30);
       move(1, 0);
       await expectHeading(2, 0);
+      // Follow a sustained drag for more than two strides, including a reversal.
+      const steps = [];
+      for (let i=0; i<56; i++) {
+        move(-2, 0);
+        await frame();
+        if (mirrored.action === 'run' && Math.sin(mirrored.root.yaw) < -.999) steps.push(solve(mirrored));
+      }
+      if (steps.length < 12 || steps.some(p => airborne(p.legs[0]) && airborne(p.legs[2])) ||
+          steps[0].legs.some((_, i) => spread(steps.map(p => p.legs[i].step)) < .2) ||
+          spread(steps.map(p => p.grip().x)) > .02) {
+        throw Error('Dragging must cycle all four legs and keep one forepaw on the item in ' + mode);
+      }
+      await expectHeading(-2, 0);
+      if (solve(mirrored).legs.some(airborne)) throw Error('Paws kept running after the drag stopped');
       observe(new PointerEvent('pointerup', { ...mouse, clientX, clientY }), 'idle');
     }
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.
     observe(new DragEvent('dragstart', mouse), 'pawRight');
     document.body.dispatchEvent(new PointerEvent('pointercancel', mouse));
-    observe(new DragEvent('dragover', { ...mouse, clientX: 550 }), 'stretch');
+    observe(new DragEvent('dragover', { ...mouse, clientX: 550 }), 'run');
     await expectHeading(-86, 0);
-    observe(new DragEvent('dragover', mouse), 'stretch');
+    observe(new DragEvent('dragover', mouse), 'run');
     await expectHeading(86, 0);
     if (!overlay.dataset.holding) throw Error('Native drag did not keep the paws extended');
     observe(new DragEvent('drop', mouse), 'idle');

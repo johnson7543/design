@@ -205,6 +205,42 @@
 .cooper-size strong { min-width: 6ch; text-align: right; color: var(--qr-ink); }
 .cooper-size output span { min-width: 5ch; text-align: right; }
 
+.cooper-playbook {
+  border-top: 1px solid var(--qr-border-default);
+  padding-top: var(--qr-drawer-gap);
+  font-size: var(--qr-control-font-size);
+}
+.cooper-playbook h2, .cooper-playbook dd {
+  display: flex;
+  align-items: center;
+  gap: var(--qr-control-gap);
+  font-size: inherit;
+  font-weight: 600;
+}
+.cooper-playbook dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(8, auto);
+  grid-auto-flow: column;
+  column-gap: var(--qr-drawer-padding-inline);
+  margin-top: var(--qr-control-gap);
+  line-height: 1.65;
+}
+.cooper-playbook dl > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding-inline: var(--space-2);
+}
+.cooper-playbook dt, .cooper-playbook dd svg { color: var(--qr-ink-muted); }
+.cooper-playbook dd svg { flex: none; }
+.cooper-playbook [aria-current] {
+  border-radius: var(--radius-sm);
+  background: var(--qr-surface-solid);
+  box-shadow: inset 3px 0 var(--qr-accent);
+}
+.cooper-playbook [aria-current] :is(dt, dd, svg) { color: var(--qr-accent-deep); }
+
 .cooper-formats { margin-bottom: var(--space-2); }
 .cooper-downloads { margin-bottom: var(--space-4); }
 .cooper-export-pose {
@@ -264,12 +300,15 @@
   .cooper-actions .cooper-thumbnail, .cooper-speed span { display: none; }
   .cooper-speed { min-width: 0; }
   .cooper-speed select { width: 100%; }
-}
-@media (max-width: 419px) {
-  .cooper [aria-label="Cursor actions"] .cooper-thumbnail { display: none; }
+  .cooper-playbook dl > div { padding-inline: var(--space-1); }
+  .cooper-playbook dd { gap: var(--space-1); }
 }
 @media (max-width: 379px) {
   .cooper .design-type-tabs svg, .cooper [aria-label="Cursor mode"] svg { display: none; }
+  .cooper-playbook dl { column-gap: var(--space-1); }
+  .cooper-playbook dl > div { grid-template-columns: minmax(max-content, 48%) 1fr; padding-inline-end: 0; }
+  .cooper-playbook dd { gap: 2px; }
+  .cooper-playbook dd svg { width: 10px; }
 }
 @media (max-height: 690px) and (min-width: 641px), (max-height: 565px) {
   /* Keep the filmstrip in view while the panel below it scrolls. */
@@ -281,6 +320,12 @@
   /* The scrollable rail clips anything above its first row. */
   .cooper-level { top: 100%; bottom: auto; padding: var(--space-2) 0 0; }
 }
+@media (max-height: 690px) and (min-width: 641px) {
+  .cooper-cursor-settings { grid-template-columns: auto 1fr; gap: var(--qr-control-gap); }
+  .cooper [aria-label="Cursor mode"] svg { display: none; }
+  .cooper-size .transition-speed-control { grid-template-columns: minmax(0, 1fr) auto; }
+  .cooper-size label > span { display: none; }
+}
 @container (max-height: 140px) {
   .cooper-inspect > p { display: none; }
   .cooper-cell { width: min(88vw, 100cqh - 12px); }
@@ -289,9 +334,6 @@
   .cooper-inspect { flex-basis: 80px; }
   .cooper-film button { width: 44px; }
   .cooper-scene { flex-basis: 90px; }
-  .cooper-cursor-settings { grid-template-columns: 1.25fr 1fr; gap: var(--qr-control-gap); }
-  .cooper-size .transition-speed-control { grid-template-columns: minmax(0, 1fr) auto; }
-  .cooper-size label > span { display: none; }
 }
 @media (max-height: 500px) {
   .cooper-hint { display: none; }

@@ -49,7 +49,7 @@ export function startTime(from: Action, to: Action, elapsed: number) {
 }
 
 // Let a held stretch breathe while both front paws stay at full reach.
-export function heldStretchTime(seconds: number) {
+function heldStretchTime(seconds: number) {
   return actions.stretch.duration*(.47 + .17*sin(seconds*tau/2.4));
 }
 
@@ -63,6 +63,27 @@ const gaits = {
 export function strideDuration(gait: keyof typeof gaits, distance: number) {
   const { stride, stance } = gaits[gait];
   return actions[gait].duration * distance * stance / (2*stride);
+}
+
+// Pointer events can arrive in bursts. Keep the feet in phase with the travelled
+// distance, limiting very fast drags to the same cadence as a free run.
+export const maxRunRate = 4.6*actions.run.duration;
+
+export class DragStride {
+  private pending = 0;
+
+  reset() { this.pending = 0; }
+
+  move(distance: number) {
+    this.pending += strideDuration('run', distance);
+  }
+
+  advance(dt: number) {
+    const step = Math.min(this.pending, dt*maxRunRate);
+    // Smooth a large jump over a few frames without running on after a stop.
+    this.pending = Math.min(this.pending-step, actions.run.duration*.25);
+    return step;
+  }
 }
 
 function strideAt(t: number, front: boolean, side: number, run: boolean) {
@@ -96,10 +117,20 @@ export function between(a: Vec, b: Vec, t: number): Vec {
   return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 }
 
+export function samplePose(action: Action, direction: number, time: number) {
+  return buildPose(action, direction, time, false);
+}
+
+// Keep one paw on the item through each running step. Settle onto both at rest.
+export function sampleDragPose(direction: number, time: number, moving: boolean) {
+  return moving ? buildPose('run', direction, time, true)
+    : samplePose('stretch', direction, heldStretchTime(time));
+}
+
 // Build an articulated pose in local coordinates (+X left, +Y up, +Z forward).
 // Each action modifies the same joints. Rotating the root also rotates the face,
 // feet and tail, including the asymmetric movements that would be lost by mirroring.
-export function samplePose(action: Action, direction: number, time: number) {
+function buildPose(action: Action, direction: number, time: number, carrying: boolean) {
   const t = phaseAt(action, time);
   const phase = tau*t, yaw = direction*PI/4;
   const ramp = (a: number, b: number) => smooth(t, a, b);
@@ -226,6 +257,10 @@ export function samplePose(action: Action, direction: number, time: number) {
     // Rise into the long reach, then make a smaller rebound as the paws gather.
     head[1] = 2.095 + .158*cos(phase-1.97) + .098*cos(phase*2+1.72);
     head[2] += .097 + .03*bound;
+    if (carrying) {
+      chest[1] -= .22;
+      head[1] -= .35;
+    }
   } else if (moving) head[1] -= .55*shoulders;
   const ears = [1, -1].map(side => {
     const twitch = run ? 0 : (side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83))*(1-.72*nest);
@@ -237,7 +272,8 @@ export function samplePose(action: Action, direction: number, time: number) {
   const legs = [1, -1].flatMap(side => [true, false].map(front => {
     const reaching = front && (both || (side > 0 ? action === 'pawLeft' : action === 'pawRight'));
     const high = reaching ? raise : 0, hit = reaching ? strike : 0;
-    let { reach, step, curl } = moving ? strideAt(t, front, side, run) : { reach: 0, step: 0, curl: 0 };
+    const gripping = carrying && front;
+    let { reach, step, curl } = moving && !gripping ? strideAt(t, front, side, run) : { reach: 0, step: 0, curl: 0 };
     if (action === 'purr360' || action === 'spinFall') {
       // Pick up alternate paws as the body pivots. Once down, kick in pairs.
       const dance = action === 'purr360' ? happy : pulse(0,.17,.55);
@@ -247,14 +283,22 @@ export function samplePose(action: Action, direction: number, time: number) {
       curl = step*.6;
     }
     let width: number;
-    if (run) {
+    if (run && !gripping) {
       // The forepaws pass inside the hind paws as all four fold under the belly.
       width = front ? .34 : .41;
       reach += front ? -.87 : .69;
     } else if (front) {
-      width = .444 + 1.14*high - .044*stretch - .11*hit - .185*(sit+rest);
-      reach += -.78 + .39*sit + .22*rest - 1.29*stretch - .22*high - 1.01*hit;
+      const extension = gripping ? 1 : stretch;
+      width = .444 + 1.14*high - .044*extension - .11*hit - .185*(sit+rest);
+      reach += -.78 + .39*sit + .22*rest - 1.29*extension - .22*high - 1.01*hit;
       step += high*(both ? 2.7 : 2.49);
+      if (gripping) {
+        // Retract and lift only the free paw. Both touch at each handoff.
+        const lift = Math.max(0, side*sin(phase))**2;
+        reach += .68*lift;
+        step = .34*lift;
+        curl = .48*lift;
+      }
     } else {
       width = .368 + .17*sit + .049*rest + (both ? -.104 : .047)*rear;
       reach += .695 - .61*sit - .36*rest - .28*rear;

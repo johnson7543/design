@@ -1,6 +1,6 @@
 import { bindGestures, distance, rest, WheelRoll, type Point } from './gestures.js';
 import { CooperAudio } from './audio.js';
-import { actions, blendPose, clamp, heldStretchTime, mixAngle, pawContact, samplePose, smooth,
+import { actions, blendPose, clamp, DragStride, mixAngle, pawContact, sampleDragPose, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import { span as cellSpan } from './canvas/contours.js';
 import { black, type Coat } from './canvas/rig.js';
@@ -57,7 +57,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   let previous = performance.now(), raf = 0;
   let grabbing = false, demoDrag = false, demoWalk = false, hit = false, bat = false;
   const wheel = new WheelRoll();
-  let lastDrag = 0;
+  const drag = new DragStride();
+  let lastDrag = 0, demoTime = 0;
   let dragOrigin = { x: 0, y: 0 };
   const span = () => actions[clip].duration;
   const resting = () => clip === 'sleep' || clip === 'lieDown';
@@ -82,6 +83,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   function reset() {
     still = 0;
     demoDrag = demoWalk = grabbing = bat = false;
+    drag.reset();
+    demoTime = 0;
     wheel.reset();
     target = undefined;
     delete area.dataset.holding;
@@ -175,7 +178,9 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   }
 
   function pull(dt: number) {
-    const f = Math.min(1, elapsed/span());
+    // The scripted throw has its own clock, independent of the running stride.
+    if (demoDrag) demoTime += dt;
+    const f = Math.min(1, demoTime/actions.stretch.duration);
     if (demoDrag && !reduced) {
       const sign = dragOrigin.x > width/2 ? -1 : 1;
       placeBall(dragOrigin.x + sign*Math.min(width*.46, size)*(.5-.5*Math.cos(Math.PI*f)),
@@ -185,9 +190,21 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     const dx = ball.x - pet.x, dy = ball.y - grounded().y;
     const facing = Math.abs(dx) < 4 && Math.abs(dy) < 4 ? dir : direction(dx, dy);
     const amount = reduced ? 1 : 1-Math.exp(-14*dt);
-    pet.x += (clamp(ball.x - side*.26*size, size*.5, width-size*.5)-pet.x)*amount;
-    pet.y += (clamp(ball.y - .26*size, size*.5, height-size*.5)-pet.y)*amount;
-    if (distance(grounded(), ball) > size*.11) show('stretch', facing);
+    const stepX = (clamp(ball.x - side*.26*size, size*.5, width-size*.5)-pet.x)*amount;
+    const stepY = (clamp(ball.y - .26*size, size*.5, height-size*.5)-pet.y)*amount;
+    pet.x += stepX;
+    pet.y += stepY;
+    const travel = Math.hypot(stepX, stepY);
+    // Ignore the last fraction of a pixel as the body eases into place.
+    if (!reduced && travel > size*.04*dt) {
+      show('run', facing);
+      drag.move(travel*cellSpan/size);
+      elapsed += drag.advance(dt);
+    } else {
+      show('stretch', facing);
+      drag.reset();
+      elapsed += dt;
+    }
     if (demoDrag && f === 1) {
       reset();
       show('idle');
@@ -206,7 +223,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
 
   function animate(dt: number, now: number) {
     const hurry = clip === 'wake' && target && distance(pet, target) > size*.35;
-    if (!target || (clip !== 'walk' && clip !== 'run')) {
+    if (!grabbing && !demoDrag && (!target || (clip !== 'walk' && clip !== 'run'))) {
       elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : 1);
     }
     if (grabbing || demoDrag) {
@@ -240,11 +257,11 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     if (!width || !height) return;
     dirty = false;
     const { duration, loop } = actions[clip];
-    const time = grabbing ? heldStretchTime(reduced ? 0 : elapsed)
-      : reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
+    const time = reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
     heading = reduced || clip === 'roll' ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
     const facing = (Math.round(heading)%8+8)%8;
-    const sample = samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
+    const sample = grabbing || demoDrag ? sampleDragPose(heading, reduced ? 0 : elapsed, clip === 'run')
+      : samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
     const blendTime = clip.startsWith('paw') || clip === 'roll' ? .07 : clip === 'run' ? .09 : .16;
     blend = Math.min(1, blend + dt/blendTime);
     previousPose = sourcePose && blend < 1 ? blendPose(sourcePose, sample, smooth(blend, 0, 1)) : sample;

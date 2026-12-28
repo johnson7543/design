@@ -29,15 +29,19 @@ pixels and a percentage of the 144 px default. Drag from 32 to 256 px or
 select Reset to return to 100%. The React and JavaScript examples use the selected
 pixel value. The package's `CooperWatcher` sits in the center of the demo and
 watches the pointer independently of the cursor size and mode.
-Click a yarn ball to bat it, drag to carry it and release while moving to
-throw it. On a keyboard, focus a ball and press Space or Enter to bat it.
+Click a yarn ball to bat it or drag it to make Cooper run with it.
+Pause with the button held to see him stretch. Release while moving to
+throw the ball. On a keyboard, focus a ball and press Space or Enter to bat it.
 The arrow keys move it a step at a time. The three balls come from the
 optional `CooperYarnBalls` component. The provider by itself adds only the
 cursor.
 
-Scroll down to roll forward, scroll up to roll backward or
-shake the pointer gently to purr. Wrap the app once, above its routes,
-to keep the cursor active during navigation.
+The **Cursor playbook** below the size slider pairs each gesture with its
+animation. The matching row lights up as you use the mouse. Scroll down to
+roll forward, scroll up to roll backward or shake the pointer gently to purr.
+Open **Playground** to choose an animation directly.
+
+Wrap the app once, above its routes, to keep the cursor active during navigation.
 
 ```tsx
 import { CooperProvider } from '@johnson7543/cooper';

@@ -94,6 +94,15 @@ try {
     assert.deepEqual(await page.$$eval('[aria-label="View"] button', buttons =>
       buttons.map(button => [button.ariaLabel, button.ariaPressed])), [['Cursor', 'true'], ['Playground', 'false']]);
     assert.equal(await page.$('.cooper-pet, .cooper-preview, .cooper-film'), null);
+    assert.equal(await page.$('[aria-label="Cursor actions"], [data-action], .cooper-playbook :is(button, [role="button"], a, input, [tabindex])'), null);
+    const guide = await page.$$eval('.cooper-playbook [data-clip]', rows => Object.fromEntries(rows.map(row =>
+      [row.dataset.clip, [row.querySelector('dt').textContent, row.querySelector('dd').textContent]])));
+    assert.equal(Object.keys(guide).length, 16);
+    assert.deepEqual(guide.pawBoth, ['Middle-click', 'Both paws']);
+    assert.deepEqual(guide.run, ['Dash or drag', 'Run']);
+    assert.deepEqual(guide.stretch, ['Pause drag', 'Stretch']);
+    assert.deepEqual(guide.roll, ['Scroll', 'Roll']);
+    assert.deepEqual(guide.meow, ['Volume +/−', 'Meow']);
     assert.equal(await page.$$eval('.cooper-yarn-balls button', buttons => buttons.length), 3);
     assert.equal(await page.$$eval('.cooper img', nodes => nodes.length),0);
     assert.equal(await page.title(), url === local ? 'Cooper — Canvas playground' : 'Cooper — Design');
@@ -107,7 +116,7 @@ try {
       buttons.map(button => button.ariaLabel)), ['Cursor', 'Playground', 'Show bones', 'Sound', 'Export Cooper']);
     const faults = await page.evaluate(() => {
       const root = document.querySelector('.cooper');
-      const list = [...root.querySelectorAll('.customizer-card button, .cooper-yarn-balls button, select, input[type=range], .cooper-film, .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
+      const list = [...root.querySelectorAll('.customizer-card button, .cooper-playbook, .cooper-yarn-balls button, select, input[type=range], .cooper-film, .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
       const failures = list.filter(element => {
         const b = element.getBoundingClientRect();
         return b.left < -1 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight;
@@ -194,13 +203,14 @@ try {
   await page.mouse.move(...toy);
   await page.mouse.down();
   await page.mouse.move(toy[0]-200, toy[1]-95, { steps: 5 });
+  await waitForClip('run');
   await waitForClip('stretch');
   await page.waitForSelector('.cooper-pet[data-holding]');
   await page.mouse.up();
   await page.waitForSelector('.cooper-pet[data-holding]', { hidden: true });
   assert.ok((await ball())[0] < toy[0]-140);
   await runAction('walk');
-  await runAction('yarn', 'stretch');
+  await runAction('yarn', 'run');
   for (const clip of ['meow', 'stretch', 'roll', 'loading', 'purr360', 'spinFall', 'lieDown']) await runAction(clip);
   await waitForClip('sleep');
   await runAction('wake');
@@ -249,7 +259,11 @@ try {
   assert.equal(await background(), spring);
   assert.equal(await page.$('.cooper-pet'), null);
   const modes = '[aria-label="Cursor mode"]';
-  const cursorClip = clip => page.waitForSelector('.cooper-cursor:not([hidden])[data-clip="' + clip + '"]', { timeout: 5000 });
+  const cursorClip = clip => page.waitForFunction(clip => {
+    const cursor = document.querySelector('.cooper-cursor:not([hidden])');
+    const current = document.querySelectorAll('.cooper-playbook [aria-current="true"]');
+    return cursor?.dataset.clip === clip && current.length === 1 && current[0].dataset.clip === clip;
+  }, { timeout: 5000 }, clip);
   assert.deepEqual(await page.$eval('[aria-label="Cursor size"]', input => [+input.min, input.valueAsNumber, +input.max]), [32, 144, 256]);
   assert.equal(await page.$eval('[aria-label="Reset cursor size"]', b => b.disabled), true);
   // Check the rendered eyes. Movement direction alone would turn the head the wrong way on the return stroke.
@@ -281,13 +295,19 @@ try {
     const blue = await ballCenter('blue');
     await page.mouse.move(blue.x, blue.y);
     await page.mouse.down();
-    await page.mouse.move(blue.x + 80, blue.y + 40, { steps: 5 });
+    await Promise.all([
+      cursorClip('run'),
+      page.mouse.move(blue.x + 80, blue.y + 40, { steps: 10 }),
+    ]);
     await page.waitForSelector('.cooper-yarn-balls button[data-dragging]');
     await page.waitForSelector('.cooper-cursor[data-holding]');
     await cursorClip('stretch');
     const carried = await ballCenter('blue');
     assert.ok(Math.abs(carried.x - blue.x - 80) < 2 && Math.abs(carried.y - blue.y - 40) < 2);
-    await settle(160);
+    await page.mouse.move(blue.x + 40, blue.y + 20, { steps: 5 });
+    await cursorClip('run');
+    await page.mouse.move(carried.x, carried.y, { steps: 5 });
+    await cursorClip('stretch');
     await page.mouse.up();
     await settle(250);
     assert.deepEqual(await ballCenter('blue'), carried, 'Dropping a ball also fired a swat');
@@ -296,6 +316,8 @@ try {
     await page.mouse.click(495, 312, { button: 'right' });
     await cursorClip('pawRight');
     assert.deepEqual(await menuResults(), [true], 'Right-click opened the menu in Cursor');
+    await page.mouse.click(495, 312, { button: 'middle' });
+    await cursorClip('pawBoth');
     await page.mouse.down();
     await cursorClip('pawLeft');
     await page.mouse.move(575, 365, { steps: 5 });
@@ -337,10 +359,12 @@ try {
   await settle(2100);
   await shake(158, 65, 4, true);
   await cursorClip('spinFall');
-  await page.click('[aria-label="Cursor actions"] button:first-child');
-  await page.waitForSelector('.cooper-cursor[data-clip="meow"]');
+  // Reading or clicking a playbook entry must never issue the named command.
+  await page.click('.cooper-playbook [data-clip="meow"]');
+  await cursorClip('pawLeft');
   await page.hover('[aria-label="Cursor size"]');
   await page.waitForSelector('.cooper-cursor[hidden]');
+  await page.waitForSelector('.cooper-playbook [aria-current]', { hidden: true });
   const originalCursor = await page.$('.cooper-cursor');
   await page.focus('[aria-label="Cursor size"]');
   for (const [key, size, percent] of [['Home', 32, 22], ['End', 256, 178]]) {
@@ -382,7 +406,7 @@ try {
   await click('Playground');
   await page.waitForSelector('.cooper-preview[data-clip="idle"]');
   await checkFilmstrip();
-  assert.equal(await page.$('.cooper-cursor, [data-cooper-cursor-active], .cooper-pet, .cooper-watcher, .cooper-yarn-balls'), null);
+  assert.equal(await page.$('.cooper-cursor, [data-cooper-cursor-active], .cooper-pet, .cooper-watcher, .cooper-yarn-balls, .cooper-playbook'), null);
   const choose = async clip => {
     await page.click(`[data-action="${clip}"]`);
     await page.waitForSelector(`.cooper-preview[data-clip="${clip}"]`);

@@ -1,7 +1,7 @@
 import { drawPose } from './canvas/draw.js';
 import { origin, span as cellSpan } from './canvas/contours.js';
 import { ellipse, fill, gold, ink, paper, stroke } from './canvas/ink.js';
-import { actions, blendPose, clamp, heldStretchTime, mix, mixAngle, pawContact, samplePose, smooth,
+import { actions, blendPose, clamp, DragStride, maxRunRate, mix, mixAngle, pawContact, sampleDragPose, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import { solve, type Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
@@ -81,6 +81,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   const contrast = matchMedia('(forced-colors: active)');
   const shake = new ShakeDetector();
   const wheel = new WheelRoll();
+  const drag = new DragStride();
   const events = new AbortController();
   const passive = { capture: true, passive: true, signal: events.signal };
   let target: Element | null = null;
@@ -124,7 +125,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   }
 
   function command(action: Action) {
-    if (!target) return;
+    if (!target || holding) return;
     wheel.reset();
     lastMove = performance.now();
     show(action, true);
@@ -134,6 +135,11 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const still = (now-lastMove)/1000;
     const duration = actions[clip].duration;
     transition += dt;
+    if (holding) {
+      if (still > .13) show('stretch');
+      elapsed += clip === 'run' ? drag.advance(dt) : dt;
+      return;
+    }
     let rate = 1;
     if (clip === 'roll') rate = wheel.speed;
     else if (fastWake) rate = duration/.26;
@@ -141,10 +147,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       // A pointer can move many body lengths per second. Let the stride
       // quicken with speed, but keep each bound readable at cursor size.
       const pace = strideDuration('run', speed*cellSpan/size);
-      rate = clamp(Math.sqrt(pace), 1, 4.6*duration);
+      rate = clamp(Math.sqrt(pace), 1, maxRunRate);
     }
     elapsed += dt*rate;
-    if (holding) return;
     if (clip.startsWith('paw') && !hit && elapsed >= duration*pawContact) {
       hit = true;
       options.audio?.play('paw');
@@ -184,7 +189,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
     // The dot is anchored to the mouse. Let the body catch up behind the front
     // feet, then bring the striking paw directly over the dot on a click.
-    const margin = Math.min(size*(clip === 'run' ? .48 : .42), innerWidth/2);
+    const margin = Math.min(size*(clip === 'run' && !holding ? .48 : .42), innerWidth/2);
     if (!holding) {
       const side = x > innerWidth-extent ? -1 : 1;
       const paw = clip === 'pawLeft' ? -1 : clip === 'pawRight' ? 1 : 0;
@@ -199,20 +204,22 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const interval = clip === 'sleep' ? 80 : clip === 'idle' || clip === 'sit' ? 50 : 16;
     if (elapsed > .25 && now-lastPaint < interval) return;
     lastPaint = now;
-    const time = holding ? heldStretchTime(elapsed) : clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
-    const sample = samplePose(clip, clip === 'roll' ? 0 : heading*4/Math.PI, time);
+    const time = clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
+    const direction = heading*4/Math.PI;
+    const sample = holding ? sampleDragPose(direction, elapsed, clip === 'run')
+      : samplePose(clip, clip === 'roll' ? 0 : direction, time);
     const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : holding || clip === 'run' ? .08 : .14);
     pose = from && blend < 1 ? blendPose(from, sample, blend) : sample;
     const rig = solve(pose);
     if (holding) {
       // Pivot around the extended front paws. When Cooper faces away, leave
       // room for the grab point to clear the projected head.
-      const [left, , right] = rig.legs;
+      const grip = rig.grip();
       const scale = size/cellSpan;
       const forward = Math.cos(rig.yaw);
       const clearance = (beside ? pointerClearance : 0) + size*.28*Math.max(0, -forward)**4;
-      const gap = -(left.toe.x+right.toe.x)/2*scale - Math.sin(rig.yaw)*clearance;
-      const lift = -(origin + (left.toe.y+right.toe.y)/2)*scale - forward*clearance;
+      const gap = -grip.x*scale - Math.sin(rig.yaw)*clearance;
+      const lift = -(origin + grip.y)*scale - forward*clearance;
       const inset = Math.min(size*.35, innerHeight/2);
       offsetX = mix(offsetX, clamp(gap, margin-x, innerWidth-margin-x), blend);
       offsetY = mix(offsetY, clamp(lift, inset-y, innerHeight-inset-y), blend);
@@ -240,20 +247,27 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     options.onPose?.(null);
   }
 
-  function hold(anchor: Point) {
+  function hold(anchor: Point, now: number) {
+    const start = !holding;
+    if (start) {
+      holding = true;
+      canvas.dataset.holding = 'true';
+      shake.reset();
+      wheel.reset();
+    }
     // Accumulate small movements so a slow drag can turn, but jitter at rest cannot.
     const dx = x-anchor.x, dy = y-anchor.y;
-    if (Math.hypot(dx, dy) >= 2) {
+    const travel = Math.hypot(dx, dy);
+    if (travel >= 2) {
       angle = Math.atan2(dx, dy);
       anchor.x = x;
       anchor.y = y;
-    }
-    if (holding) return;
-    holding = true;
-    canvas.dataset.holding = 'true';
-    shake.reset();
-    command('stretch');
-    options.audio?.play('yarn');
+      if (start || clip !== 'run') drag.reset();
+      drag.move(travel*cellSpan/size);
+      lastMove = now;
+      show('run');
+    } else if (start) show('stretch');
+    if (start) options.audio?.play('yarn');
   }
 
   function release() {
@@ -300,10 +314,10 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       canvas.hidden = false;
     }
     // A native drag can resume with a new target immediately after pointercancel.
-    if (nativeDrag) return hold(nativeDrag);
+    if (nativeDrag) return hold(nativeDrag, now);
     if (!first && (dx || dy)) {
       const point = { x, y, time };
-      if (press && (holding || distance(press, point) > 5)) return hold(press);
+      if (press && (holding || distance(press, point) > 5)) return hold(press, now);
       if (resting() && nap && distance(point, nap) < 5) return;
       if (!beside) {
         const limit = size*.47;

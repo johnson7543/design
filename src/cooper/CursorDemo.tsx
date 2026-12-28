@@ -1,15 +1,35 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
-import { CircleDot, MousePointer2, RotateCcw } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleDot, MousePointer2, RotateCcw } from 'lucide-react';
 import { actions, CooperAnimation, CooperProvider, CooperWatcher, CooperYarnBalls, useCooper,
   defaultCursorSize, minCursorSize, maxCursorSize,
   type Action, type CursorMode, type PetPose } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
-import { Preview } from './Preview';
+import { displayName } from './labels';
 import type { ViewProps } from './Playground';
 
-const tricks = [
-  ['meow', 'Meow'], ['purr360', 'Purr'], ['roll', 'Roll'], ['stretch', 'Stretch'],
-] as const;
+const gestures: Record<Action, string> = {
+  walk: 'Move slowly', run: 'Dash or drag',
+  pawLeft: 'Left-click', pawRight: 'Right-click', pawBoth: 'Middle-click',
+  stretch: 'Pause drag', roll: 'Scroll', meow: 'Volume +/−',
+  purr360: 'Soft shake', spinFall: 'Fast shake',
+  idle: 'Stop or Esc', sit: 'Pause 1 s', lieDown: 'Pause 2.2 s', sleep: 'Wait longer',
+  wake: 'Move again', loading: 'Press L',
+};
+const clips = Object.keys(gestures) as Action[];
+
+function CursorPlaybook({ live }: { live: Action | null }) {
+  return <section className="cooper-playbook" aria-labelledby="cooper-playbook-title">
+    <h2 id="cooper-playbook-title"><BookOpen size={15} aria-hidden="true" />Cursor playbook</h2>
+    <dl>
+      {clips.map(clip => (
+        <div key={clip} data-clip={clip} aria-current={live === clip ? 'true' : undefined}>
+          <dt>{gestures[clip]}</dt>
+          <dd><ArrowRight size={13} aria-hidden="true" />{displayName(clip)}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>;
+}
 
 type CursorProps = ViewProps & {
   clip: Action;
@@ -25,7 +45,7 @@ export function CursorDemo(props: CursorProps) {
   const [live, setLive] = useState<Action | null>(null);
   const last = useRef<Action | null>(null);
 
-  // Only the action buttons need to follow the live cursor's animation.
+  // Only a change of action needs a new playbook highlight.
   const onPose = useCallback((pose: PetPose | null) => {
     const action = pose?.action ?? null;
     if (action !== last.current) {
@@ -104,17 +124,7 @@ function CursorControls({ menu, bones, reduced, paused, clip, onClip, onSize, on
             </button>
           </div>
         </div>
-        <div className="season-tabs" role="group" aria-label="Cursor actions">
-          {tricks.map(([id, label]) => (
-            <DemoChoice key={id} selected={(live ?? clip) === id} disabled={paused}
-              onClick={() => choose(id)}>
-              <span className="cooper-thumbnail">
-                <Preview clip={id} dir={0} frame={Math.floor(actions[id].frames*.4)} />
-              </span>
-              {label}
-            </DemoChoice>
-          ))}
-        </div>
+        <CursorPlaybook live={live} />
       </DemoPanel>
     </DemoControls>
   </>;

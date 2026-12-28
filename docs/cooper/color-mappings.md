@@ -25,6 +25,7 @@ and [styles](../../src/cooper/cooper.css) assign colors from the
 | Gold yarn | `#fef6e9`, `#fbbf24`, `#c07a3a`, `#795538`, `#fffaf3` | Upper left yarn ball, grooves and highlights in Cursor |
 | Blue yarn | `#bdd6f0`, `#759db0`, `#436ea4`, `#1f3a52`, `#d9ebf8` | Right yarn ball, grooves and highlights in Cursor |
 | Shadows and hints | `#3f352b`, `--qr-ink`, `--qr-ink-muted` | Contact shadows on Spring, cursor guidance, size and speed labels, Playground caption and frame counter |
+| Cursor playbook | `--qr-ink`, `--qr-ink-muted`, `--qr-border-default`, `--qr-surface-solid`, `--qr-accent`, `--qr-accent-deep` | Muted gestures and arrows lead to dark animation names. A divider separates the guide from the slider. The current row has a solid surface, an accent stripe and deep accent text. |
 | Skeleton | `#fbbf24`, `#40ad5a`, `#3a8ef5`, `#ea6157`, `#d98eaf` | Body, ears, left limbs, right limbs and tail in the [live Canvas overlay](../../packages/cooper/src/canvas/ink.ts) |
 | Joint markers | `#fffaf3`, `#0f172a` | Light centers and dark outlines on bones and joints |
 | Inspection | `--qr-surface-solid`, `#0f172a`, `#d8e5f0`, `#f4f8fc` | Light, dark and checkerboard backdrops |

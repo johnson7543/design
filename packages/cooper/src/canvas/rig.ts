@@ -98,6 +98,13 @@ export function solve(p: PetPose, elevation = spec.elevation) {
       toe: project(toe), ground: onFloor(foot), step: foot[1]-spec.paw };
   });
 
+  // Project the lower front paw onto the body's centerline. The grip stays
+  // fixed as the other paw lifts, even when Cooper turns around the item.
+  const grip = () => {
+    const i = legs[0].step < legs[2].step ? 0 : 2;
+    return difference(legs[i].toe, project(linear([p.legs[i].target[0], 0, 0])));
+  };
+
   const tail: Point[] = [];
   const { phase, lift, ground, nest, curl, trail = 0 } = p.tail;
   // The root follows the hips. Unhook the tip at a run and send the
@@ -133,6 +140,6 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   }
   return { ...p.eyes, action: p.action, t: p.t, yaw: p.root.yaw, mouth: p.mouth,
     rest: p.rest, sit: p.sit, breath: p.breath, face, head, headAxes: headAxes.map(project),
-    body, ears, legs, tail, ground: onFloor(between(hip, chest, .5)), altitude: (hip[1]+chest[1])/2 };
+    body, ears, legs, grip, tail, ground: onFloor(between(hip, chest, .5)), altitude: (hip[1]+chest[1])/2 };
 }
 export type Pose = ReturnType<typeof solve>;
