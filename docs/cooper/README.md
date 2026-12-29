@@ -37,8 +37,10 @@ optional `CooperYarnBalls` component. The provider by itself adds only the
 cursor.
 
 The **Cursor playbook** below the size slider pairs each gesture with its
-animation. The matching row lights up as you use the mouse. Scroll down to
-roll forward, scroll up to roll backward or shake the pointer gently to purr.
+animation. The matching row lights up as you use the mouse. Each action uses
+Cooper's current heading. He keeps it when he stops, sits, sleeps and wakes.
+Scroll down to roll forward or up to roll backward. Shake the pointer gently
+to purr and turn a full circle.
 Open **Playground** to choose an animation directly.
 
 Wrap the app once, above its routes, to keep the cursor active during navigation.
@@ -62,7 +64,8 @@ The [package README](../../packages/cooper/README.md) lists pointer exceptions
 and includes a complete example of using the hook.
 
 Select **Playground** or open `/cooper#playground` to keep Cooper centered.
-Pick an action and an arrow on the compass. Even Walk and Run play in place.
+Pick an action and an arrow on the compass. All 16 thumbnails follow that
+direction. Even Walk and Run play in place.
 Select the same action again to replay it. The filmstrip stays visible above
 the controls. Select a frame to pause, then use the left and right arrow
 keys to step through poses.

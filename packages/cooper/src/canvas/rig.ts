@@ -143,3 +143,10 @@ export function solve(p: PetPose, elevation = spec.elevation) {
     body, ears, legs, grip, tail, ground: onFloor(between(hip, chest, .5)), altitude: (hip[1]+chest[1])/2 };
 }
 export type Pose = ReturnType<typeof solve>;
+
+// Use the same projected contact point for the cursor and the impact marks.
+export function pawImpact(p: Pose) {
+  const [left, , right] = p.legs;
+  if (p.action === 'pawBoth') return interpolate(left.foot, right.foot, .5);
+  return (p.action === 'pawLeft' ? left : right).foot;
+}

@@ -3,7 +3,7 @@ import { origin, span as cellSpan } from './canvas/contours.js';
 import { ellipse, fill, gold, ink, paper, stroke } from './canvas/ink.js';
 import { actions, blendPose, clamp, DragStride, maxRunRate, mix, mixAngle, pawContact, sampleDragPose, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
-import { solve, type Coat } from './canvas/rig.js';
+import { pawImpact, solve, type Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
 import { distance, pawFor, rest, ShakeDetector, wheelAmount, WheelRoll, type Point } from './gestures.js';
 import styles from './cursor.css?inline';
@@ -87,6 +87,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let target: Element | null = null;
   let beside = options.mode === 'beside';
   let size = 0, extent = 0, ratio = 0, x = 0, y = 0;
+  let steerX = 0, steerY = 0;
   let offsetX = 0, offsetY = 0, placed = false;
   let press: Point | undefined, nativeDrag: Point | undefined, holding = false;
   let nap: Point | undefined, fastWake = false;
@@ -94,6 +95,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let heading = 0, angle = 0, speed = 0, running = false, clickable = false;
   let clip: Action = 'idle', elapsed = 0, transition = 0, hit = false;
   let pose: PetPose | undefined, from: PetPose | undefined;
+  let strike: Point | undefined;
   const resting = () => clip === 'sleep' || clip === 'lieDown';
 
   function resize() {
@@ -116,6 +118,11 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     options.audio?.playAction(action);
     if (action === 'lieDown' || action === 'sleep' && !resting()) nap = { x, y };
     if (action !== 'wake') fastWake = false;
+    // Aim at the landing pose once. Following the paw through its lift would
+    // move Cooper's whole body up and down with the swat.
+    strike = action.startsWith('paw')
+      ? pawImpact(solve(samplePose(action, heading*4/Math.PI, actions[action].duration*pawContact)))
+      : undefined;
     hit = false;
     transition = 0;
     from = pose;
@@ -127,6 +134,10 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   function command(action: Action) {
     if (!target || holding) return;
     wheel.reset();
+    // Start from the visible pose, including a partially completed turn.
+    angle = heading = pose?.root.yaw ?? heading;
+    steerX = x;
+    steerY = y;
     lastMove = performance.now();
     show(action, true);
   }
@@ -165,7 +176,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       } else if (clip === 'lieDown') show('sleep');
       else if (still < .13) show(running ? 'run' : 'walk');
       else {
-        angle = 0;
+        angle = heading;
         show('idle');
         lastMove = now;
       }
@@ -181,21 +192,21 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
     // The hotspot moves at pointer-event speed. Limit the more expensive rig pass at rest.
     if (ratio !== window.devicePixelRatio) resize();
-    const moving = holding || clip === 'walk' || clip === 'run';
-    const facing = moving || (clip === 'idle' && now-lastMove < rest.face*1000) ? angle : 0;
-    const strike = clip.startsWith('paw');
     const turn = 1-Math.exp(-(strike || holding ? 28 : 17)*dt);
-    heading = mixAngle(heading, facing, turn);
+    if (holding || clip === 'walk' || clip === 'run' || clip === 'idle') {
+      heading = mixAngle(heading, angle, turn);
+    }
 
     // The dot is anchored to the mouse. Let the body catch up behind the front
     // feet, then bring the striking paw directly over the dot on a click.
     const margin = Math.min(size*(clip === 'run' && !holding ? .48 : .42), innerWidth/2);
     if (!holding) {
       const side = x > innerWidth-extent ? -1 : 1;
-      const paw = clip === 'pawLeft' ? -1 : clip === 'pawRight' ? 1 : 0;
+      const contact = beside ? undefined : strike;
       const gap = beside ? side*(size*.35 + pointerClearance) :
-        size*(strike ? paw*.04 : -Math.sin(heading)*.2);
-      const vertical = y > size*.82 ? -size*(.305 + .055*Math.cos(heading)) : size*.33;
+        contact ? -size*contact.x/cellSpan : -size*Math.sin(heading)*.2;
+      const lift = contact ? (origin + contact.y)/cellSpan : .305 + .055*Math.cos(heading);
+      const vertical = y > size*.82 ? -size*lift : size*.33;
       const horizontal = clamp(gap, margin-x, innerWidth-margin-x);
       offsetX = placed ? mix(offsetX, horizontal, turn) : horizontal;
       offsetY = placed ? mix(offsetY, vertical, turn) : vertical;
@@ -207,7 +218,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const time = clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
     const direction = heading*4/Math.PI;
     const sample = holding ? sampleDragPose(direction, elapsed, clip === 'run')
-      : samplePose(clip, clip === 'roll' ? 0 : direction, time);
+      : samplePose(clip, direction, time);
     const blend = smooth(transition, 0, strike || clip === 'roll' ? .065 : holding || clip === 'run' ? .08 : .14);
     pose = from && blend < 1 ? blendPose(from, sample, blend) : sample;
     const rig = solve(pose);
@@ -276,7 +287,6 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (!holding) return;
     holding = false;
     delete canvas.dataset.holding;
-    angle = 0;
     command('idle');
   }
 
@@ -297,14 +307,16 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       target = node;
       if (!beside) target.setAttribute('data-cooper-cursor-active', '');
     }
-    const dx = clientX-x, dy = clientY-y;
+    const moved = clientX !== x || clientY !== y;
     x = clientX;
     y = clientY;
     canvas.style.transform = `translate3d(${x-extent}px, ${y-extent}px, 0)`;
     if (first) {
       pose = undefined;
       placed = false;
-      if (!nativeDrag) angle = heading = 0;
+      if (!nativeDrag) angle = heading;
+      steerX = x;
+      steerY = y;
       speed = 0;
       running = false;
       shake.add({ x, y, time });
@@ -315,10 +327,17 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     }
     // A native drag can resume with a new target immediately after pointercancel.
     if (nativeDrag) return hold(nativeDrag, now);
-    if (!first && (dx || dy)) {
+    if (!first && moved) {
       const point = { x, y, time };
       if (press && (holding || distance(press, point) > 5)) return hold(press, now);
       if (resting() && nap && distance(point, nap) < 5) return;
+      // A one-pixel hover shift should not turn a swat. Accumulate slow
+      // movement while the hit point follows the mouse on every event.
+      const dx = x-steerX, dy = y-steerY;
+      const travel = Math.hypot(dx, dy);
+      if (travel < 2) return;
+      steerX = x;
+      steerY = y;
       if (!beside) {
         const limit = size*.47;
         offsetX = clamp(offsetX - dx, -limit, limit);
@@ -326,7 +345,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       }
       angle = Math.atan2(dx, dy);
       const ms = Math.max(4, now-lastMove);
-      const velocity = Math.hypot(dx, dy)*1000/ms;
+      const velocity = travel*1000/ms;
       speed = ms > 130 ? velocity : mix(speed, velocity, 1-Math.exp(-ms/46));
       running = speed > (running ? 420 : 640);
       lastMove = now;

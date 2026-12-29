@@ -33,6 +33,8 @@ function CursorPlaybook({ live }: { live: Action | null }) {
 
 type CursorProps = ViewProps & {
   clip: Action;
+  dir: number;
+  onDirection: (dir: number) => void;
   onClip: (action: Action) => void;
   mode: CursorMode;
   size: number;
@@ -41,25 +43,25 @@ type CursorProps = ViewProps & {
 };
 
 export function CursorDemo(props: CursorProps) {
-  const { mode, size, bones, audio, paused } = props;
+  const { mode, size, bones, audio, paused, onDirection } = props;
   const [live, setLive] = useState<Action | null>(null);
-  const last = useRef<Action | null>(null);
+  const last = useRef<PetPose | null>(null);
 
-  // Only a change of action needs a new playbook highlight.
+  // Hand off the heading to the preview and export when the cursor hides.
+  // Per-frame movement stays outside React state.
   const onPose = useCallback((pose: PetPose | null) => {
-    const action = pose?.action ?? null;
-    if (action !== last.current) {
-      last.current = action;
-      setLive(action);
-    }
-  }, []);
+    const previous = last.current;
+    last.current = pose;
+    if (!pose && previous) onDirection(previous.root.yaw*4/Math.PI);
+    if (pose?.action !== previous?.action) setLive(pose?.action ?? null);
+  }, [onDirection]);
 
   return <CooperProvider enabled={!paused} mode={mode} size={size} bones={bones} audio={audio} onPose={onPose}>
     <CursorControls {...props} live={live} />
   </CooperProvider>;
 }
 
-function CursorControls({ menu, bones, reduced, paused, clip, onClip, onSize, onMode, meowRef, live, audio }:
+function CursorControls({ menu, bones, reduced, paused, clip, dir, onClip, onSize, onMode, meowRef, live, audio }:
   CursorProps & { live: Action | null }) {
   const { command, mode, size } = useCooper();
   const percent = Math.round(100*size/defaultCursorSize);
@@ -89,7 +91,7 @@ function CursorControls({ menu, bones, reduced, paused, clip, onClip, onSize, on
       <CooperYarnBalls paused={paused} />
       {!live && <CooperAnimation className="cooper-cursor-preview" cursorMode={mode}
         style={{ width: size, '--cooper-size-ratio': size/maxCursorSize } as CSSProperties}
-        action={clip} bones={bones} paused={paused} shadow
+        action={clip} direction={dir} bones={bones} paused={paused} shadow
         time={reduced && clip !== 'idle' ? actions[clip].duration*.4 : undefined} />}
     </div>
     <DemoControls>

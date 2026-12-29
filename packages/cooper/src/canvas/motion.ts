@@ -231,8 +231,8 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       nod = -.032*sin(2*phase);
       break;
     default:
-      // Turn out slightly while lifting so the near paw clears the cheek in diagonal views.
-      turn = -(both ? .23 : .29)*raise*sin(yaw)*(1 + .86*cos(yaw));
+      // Make room for the raised paw without steering the whole body.
+      look = -(both ? .23 : .29)*raise*sin(yaw)*(1 + .86*cos(yaw));
       sway = (raise*.125 - strike*.11)*(both ? 0 : action === 'pawLeft' ? 1 : -1);
       bounce = -.106*brace + .087*recoil;
       nod = .22*strike - .18*raise - .085*recoil;

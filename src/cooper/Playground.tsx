@@ -23,29 +23,27 @@ type PlaygroundProps = ViewProps & {
 
 // Give each button a recognizable pose, even when its first frame is idle.
 const samples = {
-  idle: [0, 5], walk: [1, 3], run: [2, 5], sit: [0, 10],
-  pawLeft: [1, 4], pawRight: [7, 4], pawBoth: [0, 5], stretch: [2, 11],
-  meow: [0, 12], purr360: [0, 8], roll: [2, 10], spinFall: [0, 34],
-  lieDown: [1, 24], sleep: [0, 5], wake: [1, 22], loading: [0, 8],
-} satisfies Record<Action, [direction: number, frame: number]>;
+  idle: 5, walk: 3, run: 5, sit: 10,
+  pawLeft: 4, pawRight: 4, pawBoth: 5, stretch: 11,
+  meow: 12, purr360: 8, roll: 10, spinFall: 34,
+  lieDown: 24, sleep: 5, wake: 22, loading: 8,
+} satisfies Record<Action, number>;
 const clips = Object.keys(samples) as Action[];
 
-const ActionGrid = memo(function ActionGrid({ clip, animate, onChoose }: {
-  clip: Action;
+const ActionGrid = memo(function ActionGrid({ clip, dir, animate, onChoose }: Selection & {
   animate: boolean;
   onChoose: (action: Action) => void;
 }) {
   const [hover, setHover] = useState<Action>();
   return <div className="cooper-actions" role="group" aria-label="Actions">
     {clips.map(action => {
-      const [dir, frame] = samples[action];
       return <DemoChoice key={action} data-action={action} selected={clip === action}
         onPointerEnter={event => { if (event.pointerType === 'mouse') setHover(action); }}
         onPointerLeave={() => setHover(undefined)}
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setHover(action); }}
         onBlur={() => setHover(undefined)} onClick={() => onChoose(action)}>
         <span className="cooper-thumbnail">
-          <Preview clip={action} dir={dir} frame={frame} animate={animate && hover === action} />
+          <Preview clip={action} dir={dir} frame={samples[action]} animate={animate && hover === action} />
         </span>
         {displayName(action)}
       </DemoChoice>;
@@ -73,7 +71,7 @@ export function Playground({ menu, paused, reduced, selection, onSelect, audio, 
     audio.stop();
     audio.unlock();
     audio.playAction(action);
-    if (action === clip) player.current?.seek(reduced ? samples[action][1] : 0);
+    if (action === clip) player.current?.seek(reduced ? samples[action] : 0);
     setManualPlay(undefined);
     onSelect({ clip: action, dir });
   }, [audio, clip, dir, onSelect, reduced]);
@@ -92,7 +90,7 @@ export function Playground({ menu, paused, reduced, selection, onSelect, audio, 
           aria-label={['Cooper', displayName(clip), directions[dir]].join(', ')}
           action={clip} direction={dir} bones={bones} shadow={background === 'Spring'}
           speed={speed} loop={loop} audio={audio} onFrame={onFrame} paused={paused || !playing}
-          reducedMotion={false} time={reduced && manualPlay === undefined ? sampleTime(clip, samples[clip][1]) : undefined} />
+          reducedMotion={false} time={reduced && manualPlay === undefined ? sampleTime(clip, samples[clip]) : undefined} />
       </div>
       <p>{displayName(clip)} · {directions[dir]} · {duration} s{bones && ' · 35 joints'}</p>
     </div>
@@ -100,7 +98,7 @@ export function Playground({ menu, paused, reduced, selection, onSelect, audio, 
       <FrameStrip {...selection} frame={frame} bones={bones} onSeek={seek} />
       <DemoPanel>
         {menu}
-        <ActionGrid clip={clip} animate={!paused && !reduced} onChoose={choose} />
+        <ActionGrid {...selection} animate={!paused && !reduced} onChoose={choose} />
         <Inspector {...selection} frame={frame} speed={speed} onSpeed={setSpeed} playing={playing}
           onSeek={seek} onPlay={() => {
             if (finished) player.current?.seek(0);

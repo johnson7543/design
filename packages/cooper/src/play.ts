@@ -113,7 +113,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     reset();
     placeBall(pet.x + .36*size, pet.y + .27*size);
     ball.rotation = ball.vx = ball.vy = 0;
-    if (clip === 'walk' || clip === 'run') show('idle', 1);
+    if (clip === 'walk' || clip === 'run') show('idle', heading);
     paint(0);
   }
 
@@ -122,7 +122,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     still = 0;
     demoWalk = false;
     if (resting()) {
-      show('wake', 0);
+      show('wake');
       elapsed = span()*.18;
     }
     // Keep the pointer on the ground under the paws.
@@ -135,21 +135,27 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     unlock();
     const wasLoading = clip === 'loading';
     reset();
+    const yaw = previousPose?.root.yaw ?? heading*Math.PI/4;
+    heading = yaw*4/Math.PI;
     if (action === 'loading' && wasLoading) action = 'idle';
     if (action === 'walk') {
-      const sign = pet.x > width/2 ? -1 : 1;
-      target = { x: clamp(pet.x + sign*size*.72, size*.5, width-size*.5), y: pet.y };
+      // Shorten the walk at an edge instead of steering sideways along it.
+      const dx = Math.sin(yaw), dy = Math.cos(yaw);
+      const room = (at: number, limit: number, step: number) => {
+        if (Math.abs(step) < 1e-6) return Infinity;
+        const space = step > 0 ? limit-at : at;
+        return (space-size*.5)/Math.abs(step);
+      };
+      const length = Math.min(size*.72, room(pet.x, width, dx), room(pet.y, height, dy));
+      if (length > 3) target = { x: pet.x + dx*length, y: pet.y + dy*length };
       demoWalk = true;
-      show('walk', sign > 0 ? 2 : 6, true);
     } else if (action === 'yarn') {
       ball.vx = ball.vy = 0;
       dragOrigin = { x: ball.x, y: ball.y };
       demoDrag = true;
       sound('yarn');
-      show('stretch', ball.x > width/2 ? 2 : 6, true);
-    } else {
-      show(action, action.startsWith('paw') ? dir : 0, true);
     }
+    show(action === 'yarn' ? 'stretch' : action, heading, true);
   }
 
   function follow(dt: number) {
@@ -231,11 +237,13 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     } else if (free.has(clip) || clip === 'loading') {
       if (clip === 'loading' && elapsed >= 4) show('idle', dir);
       if (target) follow(dt);
-      else if (clip !== 'loading' && !reduced) {
+      else if ((clip === 'walk' || clip === 'run') && elapsed >= span()) {
+        demoWalk = false;
+        show('idle');
+      } else if (clip !== 'loading' && !reduced) {
         still += dt;
-        if (still >= rest.lieDown) show('lieDown', 0);
-        else if (still >= rest.sit) show('sit', 0);
-        else if (still >= rest.face) show('idle', 0);
+        if (still >= rest.lieDown) show('lieDown');
+        else if (still >= rest.sit) show('sit');
       }
     } else if (clip !== 'sleep') {
       if (clip.startsWith('paw') && !hit && elapsed >= span()*pawContact) pawHit();
@@ -258,7 +266,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     dirty = false;
     const { duration, loop } = actions[clip];
     const time = reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
-    heading = reduced || clip === 'roll' ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
+    heading = reduced ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
     const facing = (Math.round(heading)%8+8)%8;
     const sample = grabbing || demoDrag ? sampleDragPose(heading, reduced ? 0 : elapsed, clip === 'run')
       : samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
@@ -293,11 +301,10 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     point(point, touch) {
       area.style.cursor = grabbing ? 'grabbing' : !touch && distance(point, ball) <= radius+3 ? 'grab' : original.cursor;
     },
-    paw(which, point, toy) {
+    paw(which, toy) {
       if (resting()) { command('wake'); return; }
       command(which);
       bat = toy;
-      if (distance(grounded(), point) > 6) show(which, direction(point.x - pet.x, point.y - grounded().y));
     },
     roll(amount) {
       if (clip !== 'roll') command('roll');
@@ -312,7 +319,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       ball.vx = ball.vy = 0;
       lastDrag = point.time;
       sound('yarn');
-      show('stretch', ball.x > pet.x ? 2 : 6, true);
+      show('stretch', heading, true);
     },
     drag(point) {
       const seconds = Math.max(.016, (point.time-lastDrag)/1000);

@@ -4,7 +4,7 @@ type Paw = 'pawLeft' | 'pawRight' | 'pawBoth';
 type Shake = 'purr360' | 'spinFall';
 
 // Shared timing for the app cursor and the dedicated canvas, in seconds.
-export const rest = { face: .5, sit: 1, lieDown: 2.2 };
+export const rest = { sit: 1, lieDown: 2.2 };
 export const pawFor = (event: PointerEvent): Paw =>
   event.button === 1 ? 'pawBoth' : event.button === 2 || event.ctrlKey ? 'pawRight' : 'pawLeft';
 
@@ -101,7 +101,7 @@ interface GestureHandlers {
   globalKeys: boolean;
   point: (point: Point, touch: boolean) => void;
   aim: (point: Sample) => void;
-  paw: (which: Paw, point: Point, yarn: boolean) => void;
+  paw: (which: Paw, yarn: boolean) => void;
   roll: (amount: number) => void;
   shake: (name: Shake) => void;
   grab: (point: Sample) => void;
@@ -170,7 +170,7 @@ export function bindGestures(stage: HTMLElement, handlers: GestureHandlers) {
         longPress = window.setTimeout(() => {
           if (!handlers.paused() && !moved && fingers === 1) {
             handled = true;
-            handlers.paw('pawRight', point, false);
+            handlers.paw('pawRight', false);
           }
         }, 480);
         return;
@@ -178,7 +178,7 @@ export function bindGestures(stage: HTMLElement, handlers: GestureHandlers) {
     }
     event.preventDefault();
     stage.focus({ preventScroll: true });
-    handlers.paw(pawFor(event), point, !!toy);
+    handlers.paw(pawFor(event), !!toy);
   }
   function move(event: PointerEvent) {
     if (handlers.paused()) return;
@@ -224,14 +224,14 @@ export function bindGestures(stage: HTMLElement, handlers: GestureHandlers) {
     window.clearTimeout(longPress);
     if (yarn === event.pointerId) {
       if (holding) handlers.release(false);
-      else handlers.paw('pawLeft', sample(event), true);
+      else handlers.paw('pawLeft', true);
       holding = false;
       yarn = undefined;
       handled = true;
     }
     if (touches.delete(event.pointerId) && !moved && !handled && first) {
       handled = true;
-      handlers.paw(fingers >= 3 ? 'pawBoth' : fingers === 2 ? 'pawRight' : 'pawLeft', first, false);
+      handlers.paw(fingers >= 3 ? 'pawBoth' : fingers === 2 ? 'pawRight' : 'pawLeft', false);
     }
     if (!touches.size) {
       first = undefined;

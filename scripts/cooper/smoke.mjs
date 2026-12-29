@@ -384,6 +384,16 @@ try {
   assert.equal(await page.$('[data-cooper-cursor-active]'), null);
   assert.equal(await page.$eval(modes + ' [aria-pressed="true"]', node => node.textContent), 'Beside cursor');
   await cursorGestures();
+  // Approach Export from the left. The cursor and its PNG preview should
+  // keep that heading when the provider hands control to the dialog.
+  await page.keyboard.press('Escape');
+  const exportButton = await page.$eval('.share-icon-btn', button => {
+    const r = button.getBoundingClientRect();
+    return { x: r.x+r.width/2, y: r.y+r.height/2 };
+  });
+  await page.mouse.move(exportButton.x - 250, exportButton.y);
+  await page.mouse.move(exportButton.x, exportButton.y, { steps: 16 });
+  await cursorClip('idle');
   await page.hover('.share-icon-btn');
   assert.notEqual(await page.$eval('.share-icon-btn', node => getComputedStyle(node).cursor), 'none');
   await page.waitForSelector('.cooper-cursor:not([hidden])');
@@ -395,6 +405,8 @@ try {
     /<CooperProvider mode="beside" size=\{148\} bones>/);
   await page.click('[data-share-mode="javascript"]');
   assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 148, bones: true/);
+  await page.click('[data-share-mode="png"]');
+  await page.waitForSelector('.cooper-export-pose canvas[data-direction="2"]', { timeout: 3000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('.demo-dialog-backdrop', { hidden: true });
   await page.click(modes + ' button:first-child');
@@ -535,6 +547,8 @@ try {
       for (const label of await page.$$eval(directions, nodes => nodes.map(node => node.ariaLabel))) {
         await click(label);
         assert.ok(await page.$eval('.cooper-preview', (el, label) => el.ariaLabel.endsWith(', ' + label), label));
+        assert.equal(await page.$$eval('.cooper-thumbnail canvas', nodes => nodes.filter(node =>
+          node.dataset.direction === document.querySelector('.cooper-preview').dataset.direction).length), 16);
       }
     }
     if (width === 390) {

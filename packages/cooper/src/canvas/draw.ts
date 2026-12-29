@@ -1,5 +1,5 @@
 import { pawContact, samplePose, smooth, tau, type Action, type PetPose } from './motion.js';
-import { black, solve, type Coat, type Pose } from './rig.js';
+import { black, pawImpact, solve, type Coat, type Pose } from './rig.js';
 import { origin, span } from './contours.js';
 import { bones, paintCat, ellipse, fill, gold, ink, line, paper, stroke, type Pen } from './ink.js';
 
@@ -110,9 +110,8 @@ function impact(ctx: Pen, p: Pose) {
   const age = p.t - pawContact;
   const strength = smooth(age, -.03, .012) - smooth(age, .1, .285);
   if (strength < .04) return;
-  const [left, , right] = p.legs, both = p.action === 'pawBoth';
-  const origin = both ? { x: (left.foot.x+right.foot.x)/2, y: left.foot.y } :
-    (p.action === 'pawLeft' ? left : right).foot;
+  const both = p.action === 'pawBoth';
+  const origin = pawImpact(p);
   const radius = (both ? .866 : .67) + age*1.48;
   const count = both ? 3 : 2;
   for (let i=-count; i<=count; i++) {

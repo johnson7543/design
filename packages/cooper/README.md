@@ -40,12 +40,14 @@ export default function App() {
 
 Replace `<Greeting />` with your app. The cursor works without calling the hook. Both modes observe events passively, leaving clicks, drags, scrolling, context menus and keyboard input to your app.
 
+Each action starts from the direction Cooper is facing, including angles between compass points. He keeps that heading when he stops, sits, sleeps and wakes. Purr and Dizzy turn relative to it and finish facing the same way. Moving or dragging sets a new heading.
+
 | Input | Cooper's reaction |
 | --- | --- |
 | Move slowly or quickly | Walk or run in the direction of travel |
 | Left, right or middle click | Swat with the left paw, right paw or both paws. Ctrl-click also uses the right paw. |
 | Drag with the primary button | Run in the direction of travel, keeping one front paw on the item. Pause to stretch with both paws and move again to resume running. This also works during native drag-and-drop. |
-| Scroll down or right, up or left | Roll head over heels, forward for down or right and backward for up or left. Reverse mid-roll to unwind. |
+| Scroll down or right, up or left | Roll head over heels along Cooper's current heading. Down or right rolls forward. Up or left rolls backward. Reverse mid-roll to unwind. |
 | Shake gently or quickly | Purr and turn, or get dizzy and tumble |
 | Pause, then move | Sit, lie down and sleep. Tiny movements let Cooper keep sleeping. A large movement wakes Cooper quickly. |
 | Volume key | Meow when the browser receives the key event. Some systems handle these keys before they reach the page. |
@@ -147,7 +149,7 @@ export function Companion() {
 
 The canvas components accept `className`, `style` and standard canvas accessibility attributes. Size the canvas with CSS. Keep the interactive area separate from scrolling content since it handles touch drags and wheel input. Audio starts after user input.
 
-Move to walk or run. Click, right-click or middle-click to use one or both paws. Drag the yarn, scroll to roll, or shake the pointer. On touch, use tap, long press, three-finger tap and two-finger swipe. Focus the canvas for arrow keys, Space, L to load, B for bones, M to mute, + or − for volume and Escape to reset.
+Move to walk or run. Click, right-click or middle-click to use one or both paws. Drag the yarn, scroll to roll, or shake the pointer. Actions use the same heading rules as the cursor. The walk command takes a step in the current direction, shortening the distance at the canvas edge. On touch, use tap, long press, three-finger tap and two-finger swipe. Focus the canvas for arrow keys, Space, L to load, B for bones, M to mute, + or − for volume and Escape to reset.
 
 ## Animation and custom timelines
 

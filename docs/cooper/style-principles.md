@@ -29,6 +29,10 @@ Leave a gap between the standing front paws. Dip the shoulders and keep
 three paws planted for a single swat. When leaping, gather the hind feet,
 spread both front paws on the lift and draw them in for the strike.
 Land about 40% of the way through the action, then let the shoulders rebound.
+Keep the body facing the current direction through the lift and strike.
+In Replace mode use the projected landing position of the striking paw,
+or the midpoint of both paws, to align the swat with the gold point where
+there is room. Center the impact marks on that same position.
 Time the sound, yarn movement and impact marks to the landing. Keep the meow balloon, rising
 Zs, purr hearts and dizzy stars upright. Place the loading light on the
 forehead so it follows the head and fades from view as Cooper turns away.
@@ -67,7 +71,9 @@ Keep manual animation selection in Playground.
 The live pointer can cross the header, stage and panel. For touch, keyboard,
 native controls and reduced motion, show the package's `CooperAnimation`
 with a point or arrow at the lower right of the seated cat. Fit this sample
-proportionally to the available space on small screens. Always supply the
+proportionally to the available space on small screens. Carry the last live
+heading into the sample. Use the nearest compass direction for the cursor's
+PNG strip. Always supply the
 original pixel value to the live provider and export examples.
 
 Place three [yarn balls](../../packages/cooper/src/CooperYarnBalls.tsx)
@@ -84,7 +90,8 @@ the default provider.
 In **Playground**, center a single fixed drawing cell above the controls.
 Show all 16 actions in four rows of four, followed by the eight-way compass
 on the left and playback controls on the right. Keep the direction independent
-of the action. On Spring, use contact shadows to ground the paws. Light,
+of the action. Use that direction for every action thumbnail, hover preview
+and filmstrip frame. On Spring, use contact shadows to ground the paws. Light,
 Dark and Checker show the unshaded cell. Keep the caption short and show
 the frame counter beside the timeline. Always show the horizontal filmstrip
 above the panel. Place the Background picker below the timeline. Keep
@@ -114,6 +121,15 @@ and keep the overlay out of focus order, hit testing and the accessibility
 tree. Default to `replace`. Switching to `beside` restores the native
 pointer and clears the gold point immediately, including under a stationary
 mouse. Keep the current animation and size while switching modes.
+On both the live cursor and interactive canvas, start each action from
+Cooper's visible heading, including partial turns. Movement and dragging
+steer him. Keep the heading after release and through idle, sit, lie down,
+sleep and wake. Purr and Dizzy turn relative to that heading and finish
+facing the original direction. An action that interrupts a spin starts
+from the angle on screen.
+
+In the cursor, accumulate two pixels of travel before steering so a small
+hover shift cannot redirect a click. Move the click point on every event.
 Smooth the pointer speed and keep the stride in phase when switching between
 walking and running. Quicken the run as the pointer travels more body lengths
 per second, up to 4.6 strides per second. Keep the Playground run at 0.44 seconds
@@ -131,9 +147,10 @@ pointer movements. Resume running as soon as the drag continues. In both
 cursor modes, adjust Cooper's position at viewport edges without changing
 the heading or grab point. Release on pointer up, drop or drag end.
 
-Scroll down or right to roll forward, up or left to roll backward.
-Face the viewer and tuck the chin, paws and tail for a head-over-heels turn.
-Stay tucked between turns. Reverse mid-roll to unwind from the current pose.
+Scroll down or right to roll forward, up or left to roll backward. Tuck
+the chin, paws and tail for a head-over-heels turn. Stay tucked between
+turns. Keep the same heading through reversals and landing. Reverse
+mid-roll to unwind from the current pose.
 A gentle shake triggers a purr and a hard shake ends in a sideways fall.
 Volume keys delivered by the browser trigger a meow. The provider is silent
 by default. The demo shares its sound control with Playground.
@@ -171,20 +188,20 @@ turns away.
 
 | Action | Mouse or keyboard | Touch |
 | --- | --- | --- |
-| Walk and run | Move the pointer or focus the stage and press arrow keys. Distant targets trigger a run. | Drag one finger. |
+| Walk and run | Move the pointer or focus the stage and press arrow keys. Distant targets trigger a run. The walk command follows the current heading up to the canvas edge. | Drag one finger. |
 | Left paw | Left click | Tap |
 | Right paw | Right click or Ctrl-click | Hold for 480 ms or tap with two fingers |
 | Both paws | Middle click, Space or Enter on the stage | Tap with three fingers |
 | Drag yarn | Run with the ball and stretch when it stops. Flick to release or click to bat it. | Drag, flick or tap the ball. |
 | Load | Focus the canvas and press L to toggle loading. It clears after four seconds. | Use a host control to trigger loading. |
-| Roll | Scroll down or right for a forward somersault, up or left for a backward one. Wheel speed controls playback. | Swipe with two fingers. |
+| Roll | Keep Cooper's current heading. Scroll down or right for a forward somersault, up or left for a backward one. Wheel speed controls playback. | Swipe with two fingers along the same axes. |
 | Volume and meow | Use +, − or volume keys delivered by the browser. | Use a host control to trigger a meow. |
 | Purr | Shake the pointer gently back and forth. | Make gentle reversals with one finger. |
 | Dizzy tumble | Shake quickly with wider strokes. | Make fast, wide reversals. |
 | Rest and wake | Stay still to rest. Move to wake. | Tap or drag to wake. |
 
-On the interactive canvas and the live cursor Cooper faces forward after half a second, sits after one
-second, starts lying down at 2.2 seconds and sleeps at the end of that action.
+On the interactive canvas and the live cursor Cooper sits after one second,
+starts lying down at 2.2 seconds and sleeps at the end of that action.
 Ignore cursor jitter under five pixels during a nap. A large move shortens
 the wake animation. During a full wake, yawn, stretch and shake the head
 before standing still. Escape returns to idle.

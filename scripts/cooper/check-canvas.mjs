@@ -26,6 +26,10 @@ try {
         for (let i=0; i<spec.frames; i++) {
           const time = sampleTime(action,i);
           const pose = samplePose(action,direction,time);
+          const spin = action === 'purr360' || action === 'spinFall' ? samplePose(action,0,time).root.yaw : 0;
+          if (Math.cos(pose.root.yaw - spin - direction*Math.PI/4) < .999999) {
+            throw Error(`${action} changed heading at direction ${direction}, frame ${i}`);
+          }
           const data = solve(pose);
           const points = [...data.body, ...data.ears.flatMap(e => [e.base,e.tip]), ...data.tail,
             ...data.legs.flatMap(leg => [leg.root,leg.knee,leg.foot,leg.toe])];
@@ -113,6 +117,7 @@ try {
     canvas.style.width = '480px';
     canvas.style.height = '320px';
     document.body.append(canvas);
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
     const player = mountCooper(canvas);
     if (canvas.width !== 960 || canvas.height !== 640) throw Error('DPR mismatch');
     const original = canvas.toDataURL();
@@ -120,6 +125,14 @@ try {
     if (canvas.toDataURL() === original) throw Error('Coat update missing');
     player.configure({});
     if (canvas.toDataURL() !== original) throw Error('Default coat was not restored');
+    const direction = canvas.dataset.direction;
+    for (const action of Object.keys(actions)) {
+      player.command(action);
+      await frame();
+      if (canvas.dataset.clip !== action || direction === '0' || canvas.dataset.direction !== direction) {
+        throw Error('Interactive canvas lost the current direction on ' + action);
+      }
+    }
     player.command('meow');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (canvas.dataset.clip !== 'meow') throw Error('Module command failed');
@@ -190,16 +203,58 @@ try {
     observe(new PointerEvent('pointermove', { ...mouse, clientX: 590 }), 'wake');
     observe(new KeyboardEvent('keydown', { key: 'AudioVolumeUp', bubbles: true, cancelable: true }), 'meow');
     observe(new WheelEvent('wheel', { ctrlKey: true, deltaY: 30, cancelable: true }), 'meow');
+    // Start off the compass axes and compare against the actual pose at wheel time.
+    cursor.command('idle');
+    document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: 500, clientY: 416 }));
+    const diagonal = Math.atan2(-90, -60);
+    for (let i=0; i<60 && Math.cos(mirrored.root.yaw-diagonal) < .995; i++) await frame();
+    const heading = mirrored.root.yaw;
+    if (Math.cos(heading-diagonal) < .995) throw Error('Cursor did not turn before the roll');
+    const checkHeading = (expected = heading) => {
+      if (Math.cos(mirrored.root.yaw-expected) < .999999) throw Error(mirrored.action + ' changed the active heading');
+    };
     observe(new WheelEvent('wheel', { deltaX: -2, deltaMode: 1, cancelable: true }), 'roll');
-    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
     await frame();
     if (mirrored?.action !== 'roll' || mirrored.t < .8) throw Error('Negative scroll should start a backward roll');
+    checkHeading();
     for (let i=0; i<60 && mirrored.t > .65; i++) await frame();
     if (mirrored.action !== 'roll' || mirrored.t > .65) throw Error('Backward roll stalled');
+    checkHeading();
     const phase = mirrored.t;
     observe(new WheelEvent('wheel', { deltaY: 32, cancelable: true }), 'roll');
     for (let i=0; i<10 && mirrored.t === phase; i++) await frame();
     if (mirrored.t <= phase || mirrored.t - phase > .21) throw Error('Scroll reversal interrupted the somersault');
+    for (let i=0; i<120 && mirrored.action === 'roll'; i++) {
+      await frame();
+      checkHeading();
+    }
+    if (mirrored.action !== 'idle') throw Error('Roll did not land in idle');
+    observe(new PointerEvent('pointermove', { ...mouse, clientX: 500, clientY: 415 }), 'idle');
+    const jitter = overlay.getBoundingClientRect();
+    if (jitter.y + jitter.height/2 !== 415) throw Error('Heading filter moved the click point');
+    // Include the old half-second rest timeout and the complete automatic nap.
+    for (const action of ['sit', 'lieDown', 'sleep']) {
+      const deadline = performance.now() + 5000;
+      while (mirrored.action !== action && performance.now() < deadline) {
+        await frame();
+        checkHeading();
+      }
+      if (mirrored.action !== action) throw Error('Missed rest transition to ' + action);
+    }
+    observe(new PointerEvent('pointermove', { ...mouse, clientX: 530, clientY: 416 }), 'wake');
+    await frame();
+    checkHeading();
+    for (const action of ['idle', 'pawLeft', 'pawRight', 'pawBoth', 'meow', 'loading', 'stretch', 'purr360', 'spinFall']) {
+      const before = mirrored.root.yaw;
+      cursor.command(action);
+      for (let i=0; i<60; i++) {
+        await frame();
+        if (mirrored.action === action && mirrored.t*actions[action].duration >= .16) break;
+      }
+      if (mirrored.action !== action) throw Error('Missed cursor action ' + action);
+      const spin = action === 'purr360' || action === 'spinFall' ? samplePose(action,0,mirrored.t*actions[action].duration).root.yaw : 0;
+      checkHeading(before + spin);
+    }
     const expectHeading = async (dx, dy) => {
       const angle = Math.atan2(dx, dy);
       const aligned = () => mirrored?.stretch === 1 && Math.cos(mirrored.root.yaw - angle) > .998;
@@ -248,6 +303,8 @@ try {
       await expectHeading(-2, 0);
       if (solve(mirrored).legs.some(airborne)) throw Error('Paws kept running after the drag stopped');
       observe(new PointerEvent('pointerup', { ...mouse, clientX, clientY }), 'idle');
+      await frame();
+      if (Math.sin(mirrored.root.yaw) > -.998) throw Error('Drop changed heading in ' + mode);
     }
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.

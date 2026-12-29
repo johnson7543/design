@@ -24,6 +24,7 @@ export default function CooperPage() {
   const meow = useRef<() => void>(null);
   const [cursor, setCursor] = useState(() => window.location.hash !== '#playground');
   const [cursorClip, setCursorClip] = useState<Action>('idle');
+  const [cursorDir, setCursorDir] = useState(0);
   const [cursorMode, setCursorMode] = useState<CursorMode>('replace');
   const [cursorSize, setCursorSize] = useState(defaultCursorSize);
   const [bg, setBg] = useState<Background>('Spring');
@@ -72,9 +73,9 @@ export default function CooperPage() {
       <DemoHeader title="Cooper" />
       {cursor
         ? <CursorDemo {...shared} mode={cursorMode} size={cursorSize} onSize={setCursorSize} onMode={setCursorMode}
-            clip={cursorClip} onClip={setCursorClip} />
+            clip={cursorClip} onClip={setCursorClip} dir={cursorDir} onDirection={setCursorDir} />
         : <Playground {...shared} selection={selected} onSelect={select} background={bg} onBackground={setBg} />}
-      {exporting && <ExportDialog selection={cursor ? { clip: cursorClip, dir: 0 } : selected} bones={bones}
+      {exporting && <ExportDialog selection={cursor ? { clip: cursorClip, dir: (Math.round(cursorDir)%8+8)%8 } : selected} bones={bones}
         shadow={!cursor && bg === 'Spring'}
         cursor={cursor ? { size: cursorSize, mode: cursorMode } : undefined} onClose={() => setExporting(false)} />}
     </main>
