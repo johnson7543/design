@@ -1,4 +1,4 @@
-import { bindGestures, distance, rest, SwatQueue, WheelRoll, type Point } from './gestures.js';
+import { bindGestures, distance, isPaw, rest, SwatQueue, WheelRoll, type Point } from './gestures.js';
 import { CooperAudio } from './audio.js';
 import { actions, blendPose, clamp, DragStride, mixAngle, sampleDragPose, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
@@ -74,7 +74,9 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       blend = reduced || restart && next === clip && !next.startsWith('paw') ? 1 : 0;
       if (clip === 'purr360' || clip === 'roll' || clip === 'meow') audio.stop();
       if (!muted) audio.playAction(next);
-      swats.reset();
+      if (isPaw(next)) swats.start(next);
+      else if (free.has(next)) swats.clear();
+      else swats.reset();
       elapsed = startTime(clip, next, restart ? 0 : elapsed);
     }
     clip = next;
@@ -112,6 +114,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     pet.x = width/2;
     pet.y = height/2;
     reset();
+    swats.reset();
     placeBall(pet.x + .36*size, pet.y + .27*size);
     ball.rotation = ball.vx = ball.vy = 0;
     if (clip === 'walk' || clip === 'run') show('idle', heading);
@@ -134,7 +137,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   function command(action: Command, toy = false) {
     if (paused()) return;
     unlock();
-    if (swats.buffer(clip, action, toy)) return;
+    if (swats.press(clip, action, toy)) return;
     const wasLoading = clip === 'loading';
     reset();
     bat = toy;
@@ -276,7 +279,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     const sample = grabbing || demoDrag ? sampleDragPose(heading, reduced ? 0 : elapsed, clip === 'run')
       : samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
     const blendTime = clip.startsWith('paw') || clip === 'roll' ? .07 : clip === 'run' ? .09 : .16;
-    blend = Math.min(1, blend + dt/blendTime);
+    const blendRate = clip === 'roll' ? wheel.speed : clip.startsWith('paw') ? swats.speed : 1;
+    blend = Math.min(1, blend + dt*blendRate/blendTime);
     previousPose = sourcePose && blend < 1 ? blendPose(sourcePose, sample, smooth(blend, 0, 1)) : sample;
     ctx.clearRect(0,0,width,height);
     drawCooper(ctx, { x: pet.x, y: pet.y, size, pose: previousPose, bones, coat, shadow: true });

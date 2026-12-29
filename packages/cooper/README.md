@@ -42,7 +42,7 @@ Replace `<Greeting />` with your app. The cursor works without calling the hook.
 
 Each action starts from the direction Cooper is facing, including angles between compass points. He keeps that heading when he stops, sits, sleeps and wakes. Purr and Dizzy turn relative to it and finish facing the same way. Moving or dragging sets a new heading.
 
-During rapid clicks, Cooper finishes the current swat and remembers only the latest follow-up. The paw lands on its usual beat, then recovers faster for the next swat. A drag or a different kind of action clears the follow-up. Your app still receives every click immediately.
+During rapid clicks, Cooper finishes the current swat, scales the swat speed to match your clicking pace (from 1× up to 3.2×), and remembers only the latest follow-up. Pausing, dragging, or triggering a different action clears the follow-up and resets back to normal speed. Your app still receives every click immediately.
 
 | Input | Cooper's reaction |
 | --- | --- |

@@ -1,38 +1,87 @@
-import { pawContact, type Action } from './canvas/motion.js';
+import { actions, clamp, mix, pawContact, type Action } from './canvas/motion.js';
 
 export type Point = { x: number; y: number };
 type Sample = Point & { time: number };
-type Paw = 'pawLeft' | 'pawRight' | 'pawBoth';
+export type Paw = 'pawLeft' | 'pawRight' | 'pawBoth';
 type Shake = 'purr360' | 'spinFall';
 
 // Shared timing for the app cursor and the dedicated canvas, in seconds.
 export const rest = { sit: 1, lieDown: 2.2 };
+export const maxSwatRate = 3.2;
+export const isPaw = (action: Action | 'yarn'): action is Paw =>
+  action === 'pawLeft' || action === 'pawRight' || action === 'pawBoth';
 export const pawFor = (event: PointerEvent): Paw =>
   event.button === 1 ? 'pawBoth' : event.button === 2 || event.ctrlKey ? 'pawRight' : 'pawLeft';
 
-/** Keep one follow-up swat. A burst must never rewind the lift or build a backlog. */
+/** Keep one follow-up swat and pace playback to the user's clicking speed. */
 export class SwatQueue {
   next?: { action: Paw; toy: boolean };
+  private active = false;
   private landed = false;
+  private duration = actions.pawLeft.duration;
+  private lastClick?: number;
+  private cadence = 0;
+  private pace = 1;
 
-  buffer(current: Action, action: Action | 'yarn', toy = false) {
-    if (!current.startsWith('paw') || (action !== 'pawLeft' && action !== 'pawRight' && action !== 'pawBoth')) return false;
+  private updatePace() {
+    this.pace = this.cadence ? clamp(this.duration / this.cadence, 1, maxSwatRate) : 1;
+  }
+
+  private record(now: number) {
+    if (this.lastClick !== undefined) {
+      const gap = (now - this.lastClick) / 1000;
+      if (gap > .65) this.cadence = 0;
+      else {
+        const clamped = Math.max(.08, gap);
+        this.cadence = this.cadence ? mix(this.cadence, clamped, 1 - Math.exp(-clamped / .12)) : clamped;
+      }
+    }
+    this.lastClick = now;
+    this.updatePace();
+  }
+
+  /** Record a paw input. Returns true when buffered behind an active swat. */
+  press(current: Action, action: Action | 'yarn', toy = false, now = performance.now()) {
+    if (!isPaw(action)) return false;
+    this.record(now);
+    if (!current.startsWith('paw')) return false;
     this.next = { action, toy };
     return true;
   }
 
-  // Keep the normal contact time for the sound and yarn. Quicken only recovery.
-  get speed() { return this.landed && this.next ? 1.8 : 1; }
+  start(action: Paw) {
+    this.active = true;
+    this.next = undefined;
+    this.landed = false;
+    this.duration = actions[action].duration;
+    this.updatePace();
+  }
+
+  /** Leave the current swat while retaining recent click cadence for the next click. */
+  clear() {
+    this.active = false;
+    this.next = undefined;
+    this.landed = false;
+  }
+
+  /** Clear pending swats and click cadence on unrelated gestures or teardown. */
+  reset() {
+    this.clear();
+    this.lastClick = undefined;
+    this.cadence = 0;
+    this.pace = 1;
+  }
+
+  // Match the full swat to click speed, with a slight recovery boost while a follow-up waits.
+  get speed() {
+    if (!this.active) return 1;
+    return Math.min(maxSwatRate, this.pace * (this.landed && this.next ? 1.25 : 1));
+  }
 
   contact(elapsed: number, duration: number) {
     if (this.landed || elapsed < duration*pawContact) return false;
     this.landed = true;
     return true;
-  }
-
-  reset() {
-    this.next = undefined;
-    this.landed = false;
   }
 }
 

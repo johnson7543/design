@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Styles } from './Cooper.js';
 import { actions, clamp, pawContact } from './canvas/motion.js';
+import { maxSwatRate } from './gestures.js';
 import { yarn, type YarnColor } from './canvas/stage.js';
 import { useCooperReducedMotion } from './useCooper.js';
 import { placeYarn, rollYarn } from './yarn.js';
@@ -111,7 +112,7 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
 
     buttons.forEach((button, i) => {
       const ball = balls[i];
-      let downX = 0, downY = 0, startX = 0, startY = 0, strike = 0, lastMove = 0;
+      let downX = 0, downY = 0, startX = 0, startY = 0, strike = 0, strikeRate = 1, lastDown = 0, lastMove = 0;
       let dragged = false;
       button.addEventListener('pointerdown', event => {
         if (paused || held !== -1 || event.button !== 0 || event.ctrlKey || !event.isPrimary) return;
@@ -119,9 +120,18 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
         captured = event.pointerId;
         button.setPointerCapture(captured);
         dragged = false;
-        lastMove = event.timeStamp;
-        // Repeated presses on the same ball must not postpone the first hit.
-        strike = ball.start || event.timeStamp + actions.pawLeft.duration*pawContact*1000;
+        const now = event.timeStamp;
+        lastMove = now;
+        // Repeated presses before landing match the accelerated first hit instead of postponing it.
+        if (ball.start > now) {
+          const rate = clamp(actions.pawLeft.duration / Math.max(.08, (now - lastDown) / 1000), 1, maxSwatRate);
+          strike = now + (ball.start - now) * strikeRate / rate;
+          strikeRate = rate;
+        } else {
+          strike = now + actions.pawLeft.duration*pawContact*1000;
+          strikeRate = 1;
+        }
+        lastDown = now;
         downX = event.clientX;
         downY = event.clientY;
         startX = ball.x;

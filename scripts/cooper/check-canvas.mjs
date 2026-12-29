@@ -287,7 +287,7 @@ try {
     for (const [mode, lastButton, followUp] of [['beside', 2, 'pawRight'], ['replace', 0, 'pawLeft']]) {
       cursor.configure({ mode });
       let clientX = 552, clientY = 220;
-      // A burst during lift must land and recover before one final swat.
+      // A burst during lift must land, speed up with click cadence, and recover before one final swat.
       hits.length = 0;
       const click = button => {
         for (const type of ['pointerdown', 'pointerup']) {
@@ -308,9 +308,14 @@ try {
         recovery = mirrored.t;
         await frame();
       }
+      const followUpStart = performance.now();
       await waitForClip(overlay, 'idle');
+      const fastSwatMs = performance.now() - followUpStart;
       if (recovery < .72 || hits.join() !== 'pawLeft,' + followUp) {
         throw Error('Incomplete cursor burst in ' + mode + ': ' + recovery + ' / ' + hits);
+      }
+      if (fastSwatMs >= 260) {
+        throw Error('Rapid click follow-up stayed slow in ' + mode + ': ' + Math.round(fastSwatMs) + ' ms');
       }
       const move = (dx, dy, clip = 'run') => {
         clientX += dx;
@@ -348,6 +353,14 @@ try {
       await frame();
       if (hits.length) throw Error('A queued swat survived dragging in ' + mode);
       if (Math.sin(mirrored.root.yaw) > -.998) throw Error('Drop changed heading in ' + mode);
+      // Dragging resets click cadence so a single click returns to its full 1x duration.
+      const singleStart = performance.now();
+      click(0);
+      await waitForClip(overlay, 'idle');
+      const singleSwatMs = performance.now() - singleStart;
+      if (singleSwatMs < 350 || fastSwatMs >= singleSwatMs * .65) {
+        throw Error(`Click speed did not scale in ${mode}: single ${Math.round(singleSwatMs)} ms, fast ${Math.round(fastSwatMs)} ms`);
+      }
     }
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.

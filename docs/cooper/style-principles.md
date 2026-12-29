@@ -138,10 +138,15 @@ paws.
 
 On the cursor and interactive canvas, let a swat finish even during rapid
 clicks or taps. Keep only the most recent follow-up, including its paw and
-yarn target. Preserve the first landing time for the sound and ball, then
-play the recovery at 1.8× when another swat is waiting. Dragging, hiding
-the cursor or starting a different action clears the pending swat. Never
-delay or filter the host app's clicks.
+yarn target. Measure the smoothed interval between consecutive clicks or
+taps and scale swat playback continuously from 1× up to 3.2× so single
+clicks stay at their full duration while rapid clicking speeds up in rhythm
+with the input, with a slight recovery boost while a follow-up is waiting.
+Scale swat pose blending and cursor-to-paw alignment with the same rate so
+rapid swats stay crisp and hit the gold point. Pause longer than 0.65 s,
+drag, hide the cursor or start a different action to reset the click
+cadence and clear any pending swat. Never delay or filter the host app's
+clicks.
 
 For primary-button drags over five pixels and native drag-and-drop, show
 **Run** while the item moves. Advance the stride by distance relative to

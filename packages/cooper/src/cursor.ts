@@ -5,7 +5,7 @@ import { actions, blendPose, clamp, DragStride, maxRunRate, mix, mixAngle, pawCo
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import { pawImpact, solve, type Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
-import { distance, pawFor, rest, ShakeDetector, SwatQueue, wheelAmount, WheelRoll, type Point } from './gestures.js';
+import { distance, isPaw, pawFor, rest, ShakeDetector, SwatQueue, wheelAmount, WheelRoll, type Point } from './gestures.js';
 import styles from './cursor.css?inline';
 
 export type CursorMode = 'replace' | 'beside';
@@ -124,7 +124,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     strike = action.startsWith('paw')
       ? pawImpact(solve(samplePose(action, heading*4/Math.PI, actions[action].duration*pawContact)))
       : undefined;
-    swats.reset();
+    if (isPaw(action)) swats.start(action);
+    else if (free.has(action)) swats.clear();
+    else swats.reset();
     transition = 0;
     from = pose;
     elapsed = startTime(clip, action, restart ? 0 : elapsed);
@@ -134,21 +136,21 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
   function command(action: Action) {
     if (!target || holding) return;
-    if (swats.buffer(clip, action)) return;
+    if (swats.press(clip, action)) return;
     wheel.reset();
     // Start from the visible pose, including a partially completed turn.
     angle = heading = pose?.root.yaw ?? heading;
     steerX = x;
     steerY = y;
-    lastMove = performance.now();
+    if (free.has(action)) lastMove = performance.now();
     show(action, true);
   }
 
   function advance(dt: number, now: number) {
     const still = (now-lastMove)/1000;
     const duration = actions[clip].duration;
-    transition += dt;
     if (holding) {
+      transition += dt;
       if (still > .13) show('stretch');
       elapsed += clip === 'run' ? drag.advance(dt) : dt;
       return;
@@ -162,6 +164,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       const pace = strideDuration('run', speed*cellSpan/size);
       rate = clamp(Math.sqrt(pace), 1, maxRunRate);
     }
+    transition += dt*(strike || clip === 'roll' ? rate : 1);
     elapsed += dt*rate;
     if (strike && swats.contact(elapsed, duration)) options.audio?.play('paw');
     if (free.has(clip)) {
@@ -193,7 +196,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
     // The hotspot moves at pointer-event speed. Limit the more expensive rig pass at rest.
     if (ratio !== window.devicePixelRatio) resize();
-    const turn = 1-Math.exp(-(strike || holding ? 28 : 17)*dt);
+    const turn = 1-Math.exp(-(strike ? 28*swats.speed : holding ? 28 : 17)*dt);
     if (holding || clip === 'walk' || clip === 'run' || clip === 'idle') {
       heading = mixAngle(heading, angle, turn);
     }
@@ -213,8 +216,8 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       offsetY = placed ? mix(offsetY, vertical, turn) : vertical;
       placed = true;
     }
-    const interval = clip === 'sleep' ? 80 : clip === 'idle' || clip === 'sit' ? 50 : 16;
-    if (elapsed > .25 && now-lastPaint < interval) return;
+    const interval = clip === 'sleep' ? 80 : clip === 'idle' || clip === 'sit' ? 50 : 0;
+    if (interval && elapsed > .25 && now-lastPaint < interval) return;
     lastPaint = now;
     const time = clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
     const direction = heading*4/Math.PI;
@@ -265,6 +268,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (start) {
       holding = true;
       canvas.dataset.holding = 'true';
+      swats.reset();
       shake.reset();
       wheel.reset();
     }
