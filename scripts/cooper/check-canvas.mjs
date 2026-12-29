@@ -118,7 +118,16 @@ try {
     canvas.style.height = '320px';
     document.body.append(canvas);
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
-    const player = mountCooper(canvas);
+    const waitForClip = async (node, action) => {
+      const deadline = performance.now() + 2000;
+      while (node.dataset.clip !== action && performance.now() < deadline) await frame();
+      if (node.dataset.clip !== action) throw Error('Expected ' + action + ', got ' + node.dataset.clip);
+    };
+    const hits = [];
+    const audio = { unlock() {}, stop() {}, playAction() {}, play(cue) {
+      if (cue === 'paw') hits.push(document.querySelector('.cooper-cursor')?.dataset.clip ?? canvas.dataset.clip);
+    } };
+    const player = mountCooper(canvas, { audio });
     if (canvas.width !== 960 || canvas.height !== 640) throw Error('DPR mismatch');
     const original = canvas.toDataURL();
     player.configure({ coat: cocoa });
@@ -128,11 +137,16 @@ try {
     const direction = canvas.dataset.direction;
     for (const action of Object.keys(actions)) {
       player.command(action);
-      await frame();
-      if (canvas.dataset.clip !== action || direction === '0' || canvas.dataset.direction !== direction) {
+      await waitForClip(canvas, action);
+      if (direction === '0' || canvas.dataset.direction !== direction) {
         throw Error('Interactive canvas lost the current direction on ' + action);
       }
     }
+    hits.length = 0;
+    for (const action of ['pawRight', 'pawLeft', 'pawRight', 'pawBoth']) player.command(action);
+    await waitForClip(canvas, 'pawRight');
+    await waitForClip(canvas, 'idle');
+    if (hits.join() !== 'pawRight,pawBoth') throw Error('Canvas click burst landed ' + hits);
     player.command('meow');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (canvas.dataset.clip !== 'meow') throw Error('Module command failed');
@@ -167,13 +181,14 @@ try {
     if (bare.width !== 300 || bare.style.width) throw Error('Animation size was not restored');
     bare.remove();
     let mirrored;
-    const cursor = mountCooperCursor({ size: 64, onPose: pose => { mirrored = pose; } });
+    const cursor = mountCooperCursor({ size: 64, audio, onPose: pose => { mirrored = pose; } });
     const overlay = document.querySelector('.cooper-cursor');
     for (const [button, action] of [[0, 'pawLeft'], [1, 'pawBoth'], [2, 'pawRight']]) {
       const event = new PointerEvent('pointerdown', { pointerType: 'mouse', clientX: 636, clientY: 476, cancelable: true, button });
-      if (!document.body.dispatchEvent(event) || overlay.hidden || overlay.dataset.clip !== action) {
+      if (!document.body.dispatchEvent(event) || overlay.hidden) {
         throw Error('Cursor blocked input or missed ' + action);
       }
+      await waitForClip(overlay, action);
     }
     const bounds = overlay.getBoundingClientRect();
     if (overlay.width !== 256 || bounds.x + bounds.width/2 !== 636 || bounds.y + bounds.height/2 !== 476) {
@@ -269,15 +284,42 @@ try {
         if (offset*dx >= 0) throw Error('Cooper should stay behind the item on a horizontal drag');
       }
     };
-    for (const mode of ['beside', 'replace']) {
+    for (const [mode, lastButton, followUp] of [['beside', 2, 'pawRight'], ['replace', 0, 'pawLeft']]) {
       cursor.configure({ mode });
       let clientX = 552, clientY = 220;
+      // A burst during lift must land and recover before one final swat.
+      hits.length = 0;
+      const click = button => {
+        for (const type of ['pointerdown', 'pointerup']) {
+          observe(new PointerEvent(type, { ...mouse, clientX, clientY, button }), 'pawLeft');
+        }
+      };
+      click(0);
+      await frame();
+      await frame();
+      const lift = mirrored.t;
+      for (const button of [0, 0, 1, 0, lastButton]) click(button);
+      await frame();
+      if (mirrored.t <= lift) throw Error('Fast clicks rewound the paw lift in ' + mode);
+      // A second swat with the same paw starts a new cycle without changing the clip.
+      let recovery = 0;
+      const deadline = performance.now() + 2000;
+      while (mirrored.action === 'pawLeft' && mirrored.t >= recovery && performance.now() < deadline) {
+        recovery = mirrored.t;
+        await frame();
+      }
+      await waitForClip(overlay, 'idle');
+      if (recovery < .72 || hits.join() !== 'pawLeft,' + followUp) {
+        throw Error('Incomplete cursor burst in ' + mode + ': ' + recovery + ' / ' + hits);
+      }
       const move = (dx, dy, clip = 'run') => {
         clientX += dx;
         clientY += dy;
         observe(new PointerEvent('pointermove', { ...mouse, clientX, clientY, buttons: 1 }), clip);
       };
       observe(new PointerEvent('pointerdown', { ...mouse, clientX, clientY, buttons: 1 }), 'pawLeft');
+      cursor.command('pawBoth');
+      hits.length = 0;
       // Reverse without releasing and cross the edge where the idle cursor swaps sides.
       for (const [dx, dy] of [[64,0], [-64,0], [0,-40], [0,40], [30,30], [-30,-30], [30,-30], [-30,30]]) {
         move(dx, dy);
@@ -304,6 +346,7 @@ try {
       if (solve(mirrored).legs.some(airborne)) throw Error('Paws kept running after the drag stopped');
       observe(new PointerEvent('pointerup', { ...mouse, clientX, clientY }), 'idle');
       await frame();
+      if (hits.length) throw Error('A queued swat survived dragging in ' + mode);
       if (Math.sin(mirrored.root.yaw) > -.998) throw Error('Drop changed heading in ' + mode);
     }
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');

@@ -136,6 +136,13 @@ per second, up to 4.6 strides per second. Keep the Playground run at 0.44 second
 per stride at 1×. Left, right and middle clicks swat with the corresponding
 paws.
 
+On the cursor and interactive canvas, let a swat finish even during rapid
+clicks or taps. Keep only the most recent follow-up, including its paw and
+yarn target. Preserve the first landing time for the sound and ball, then
+play the recovery at 1.8× when another swat is waiting. Dragging, hiding
+the cursor or starting a different action clears the pending swat. Never
+delay or filter the host app's clicks.
+
 For primary-button drags over five pixels and native drag-and-drop, show
 **Run** while the item moves. Advance the stride by distance relative to
 Cooper's size, with the same cadence limit as a free run. Drive the hind

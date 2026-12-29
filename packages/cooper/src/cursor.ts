@@ -5,7 +5,7 @@ import { actions, blendPose, clamp, DragStride, maxRunRate, mix, mixAngle, pawCo
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import { pawImpact, solve, type Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
-import { distance, pawFor, rest, ShakeDetector, wheelAmount, WheelRoll, type Point } from './gestures.js';
+import { distance, pawFor, rest, ShakeDetector, SwatQueue, wheelAmount, WheelRoll, type Point } from './gestures.js';
 import styles from './cursor.css?inline';
 
 export type CursorMode = 'replace' | 'beside';
@@ -80,6 +80,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const contrast = matchMedia('(forced-colors: active)');
   const shake = new ShakeDetector();
+  const swats = new SwatQueue();
   const wheel = new WheelRoll();
   const drag = new DragStride();
   const events = new AbortController();
@@ -93,7 +94,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let nap: Point | undefined, fastWake = false;
   let raf = 0, previous = 0, lastMove = 0, lastPaint = 0;
   let heading = 0, angle = 0, speed = 0, running = false, clickable = false;
-  let clip: Action = 'idle', elapsed = 0, transition = 0, hit = false;
+  let clip: Action = 'idle', elapsed = 0, transition = 0;
   let pose: PetPose | undefined, from: PetPose | undefined;
   let strike: Point | undefined;
   const resting = () => clip === 'sleep' || clip === 'lieDown';
@@ -123,7 +124,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     strike = action.startsWith('paw')
       ? pawImpact(solve(samplePose(action, heading*4/Math.PI, actions[action].duration*pawContact)))
       : undefined;
-    hit = false;
+    swats.reset();
     transition = 0;
     from = pose;
     elapsed = startTime(clip, action, restart ? 0 : elapsed);
@@ -133,6 +134,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
   function command(action: Action) {
     if (!target || holding) return;
+    if (swats.buffer(clip, action)) return;
     wheel.reset();
     // Start from the visible pose, including a partially completed turn.
     angle = heading = pose?.root.yaw ?? heading;
@@ -151,7 +153,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       elapsed += clip === 'run' ? drag.advance(dt) : dt;
       return;
     }
-    let rate = 1;
+    let rate = swats.speed;
     if (clip === 'roll') rate = wheel.speed;
     else if (fastWake) rate = duration/.26;
     else if (clip === 'run' && running) {
@@ -161,16 +163,15 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       rate = clamp(Math.sqrt(pace), 1, maxRunRate);
     }
     elapsed += dt*rate;
-    if (clip.startsWith('paw') && !hit && elapsed >= duration*pawContact) {
-      hit = true;
-      options.audio?.play('paw');
-    }
+    if (strike && swats.contact(elapsed, duration)) options.audio?.play('paw');
     if (free.has(clip)) {
       if (still > rest.lieDown) show('lieDown');
       else if (still > rest.sit) show('sit');
       else if (still > .13 && clip !== 'sit') show('idle');
     } else if (clip !== 'sleep' && elapsed >= (clip === 'loading' ? 4 : duration)) {
-      if (clip === 'roll' && wheel.continuing(now)) {
+      if (swats.next) {
+        show(swats.next.action, true);
+      } else if (clip === 'roll' && wheel.continuing(now)) {
         elapsed %= duration;
         options.audio?.play('roll');
       } else if (clip === 'lieDown') show('sleep');
@@ -253,6 +254,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     target = null;
     canvas.hidden = true;
     cancelAnimationFrame(raf);
+    swats.reset();
     shake.reset();
     options.audio?.stop();
     options.onPose?.(null);

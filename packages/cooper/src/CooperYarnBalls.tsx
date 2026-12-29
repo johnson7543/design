@@ -81,7 +81,9 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
       raf = 0;
       const dt = clamp((now-previous)/1000, 0, .05);
       balls.forEach((ball, i) => {
-        if (i !== held && now >= ball.start) rollYarn(ball, dt, width, height, radius);
+        if (i === held || now < ball.start) return;
+        ball.start = 0;
+        rollYarn(ball, dt, width, height, radius);
       });
       separate();
       paint();
@@ -109,7 +111,7 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
 
     buttons.forEach((button, i) => {
       const ball = balls[i];
-      let downX = 0, downY = 0, startX = 0, startY = 0, downTime = 0, lastMove = 0;
+      let downX = 0, downY = 0, startX = 0, startY = 0, strike = 0, lastMove = 0;
       let dragged = false;
       button.addEventListener('pointerdown', event => {
         if (paused || held !== -1 || event.button !== 0 || event.ctrlKey || !event.isPrimary) return;
@@ -117,7 +119,9 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
         captured = event.pointerId;
         button.setPointerCapture(captured);
         dragged = false;
-        downTime = lastMove = event.timeStamp;
+        lastMove = event.timeStamp;
+        // Repeated presses on the same ball must not postpone the first hit.
+        strike = ball.start || event.timeStamp + actions.pawLeft.duration*pawContact*1000;
         downX = event.clientX;
         downY = event.clientY;
         startX = ball.x;
@@ -146,7 +150,6 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
         if (event.type !== 'pointerup' || reduced || event.timeStamp-lastMove > 110) ball.vx = ball.vy = 0;
         if (!dragged && event.type === 'pointerup' && !event.ctrlKey) {
           // Touch browsers can suppress the click immediately following a drag.
-          const strike = downTime + actions.pawLeft.duration*pawContact*1000;
           bat(event.pointerType === 'mouse' ? strike : 0);
         } else schedule();
       }
@@ -174,7 +177,7 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
         const delta = keys[event.key];
         if (!delta || paused || held === i) return;
         event.preventDefault();
-        ball.vx = ball.vy = 0;
+        ball.vx = ball.vy = ball.start = 0;
         placeYarn(ball, ball.x+delta[0]*16, ball.y+delta[1]*16, width, height, radius);
         separate();
         paint();
@@ -190,7 +193,7 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
       observer.disconnect();
       cancelAnimationFrame(raf);
       balls.forEach((ball, i) => {
-        ball.vx = ball.vy = 0;
+        ball.vx = ball.vy = ball.start = 0;
         delete buttons[i].dataset.dragging;
       });
     };

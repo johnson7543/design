@@ -1,3 +1,5 @@
+import { pawContact, type Action } from './canvas/motion.js';
+
 export type Point = { x: number; y: number };
 type Sample = Point & { time: number };
 type Paw = 'pawLeft' | 'pawRight' | 'pawBoth';
@@ -7,6 +9,32 @@ type Shake = 'purr360' | 'spinFall';
 export const rest = { sit: 1, lieDown: 2.2 };
 export const pawFor = (event: PointerEvent): Paw =>
   event.button === 1 ? 'pawBoth' : event.button === 2 || event.ctrlKey ? 'pawRight' : 'pawLeft';
+
+/** Keep one follow-up swat. A burst must never rewind the lift or build a backlog. */
+export class SwatQueue {
+  next?: { action: Paw; toy: boolean };
+  private landed = false;
+
+  buffer(current: Action, action: Action | 'yarn', toy = false) {
+    if (!current.startsWith('paw') || (action !== 'pawLeft' && action !== 'pawRight' && action !== 'pawBoth')) return false;
+    this.next = { action, toy };
+    return true;
+  }
+
+  // Keep the normal contact time for the sound and yarn. Quicken only recovery.
+  get speed() { return this.landed && this.next ? 1.8 : 1; }
+
+  contact(elapsed: number, duration: number) {
+    if (this.landed || elapsed < duration*pawContact) return false;
+    this.landed = true;
+    return true;
+  }
+
+  reset() {
+    this.next = undefined;
+    this.landed = false;
+  }
+}
 
 export function wheelAmount(event: WheelEvent, height: number) {
   const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;

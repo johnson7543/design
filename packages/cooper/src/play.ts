@@ -1,6 +1,6 @@
-import { bindGestures, distance, rest, WheelRoll, type Point } from './gestures.js';
+import { bindGestures, distance, rest, SwatQueue, WheelRoll, type Point } from './gestures.js';
 import { CooperAudio } from './audio.js';
-import { actions, blendPose, clamp, DragStride, mixAngle, pawContact, sampleDragPose, samplePose, smooth,
+import { actions, blendPose, clamp, DragStride, mixAngle, sampleDragPose, samplePose, smooth,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import { span as cellSpan } from './canvas/contours.js';
 import { black, type Coat } from './canvas/rig.js';
@@ -55,7 +55,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   let clip: Action = 'idle', dir = 1, elapsed = 0, still = 0;
   let last: PlayFrame | undefined;
   let previous = performance.now(), raf = 0;
-  let grabbing = false, demoDrag = false, demoWalk = false, hit = false, bat = false;
+  let grabbing = false, demoDrag = false, demoWalk = false, bat = false;
+  const swats = new SwatQueue();
   const wheel = new WheelRoll();
   const drag = new DragStride();
   let lastDrag = 0, demoTime = 0;
@@ -70,10 +71,10 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     const changed = clip !== next || restart;
     if (changed) {
       sourcePose = previousPose;
-      blend = reduced || restart && next === clip ? 1 : 0;
+      blend = reduced || restart && next === clip && !next.startsWith('paw') ? 1 : 0;
       if (clip === 'purr360' || clip === 'roll' || clip === 'meow') audio.stop();
       if (!muted) audio.playAction(next);
-      hit = false;
+      swats.reset();
       elapsed = startTime(clip, next, restart ? 0 : elapsed);
     }
     clip = next;
@@ -130,11 +131,13 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       y: clamp(point.y - size*.265, size*.5, height - size*.5) };
   }
 
-  function command(action: Command) {
+  function command(action: Command, toy = false) {
     if (paused()) return;
     unlock();
+    if (swats.buffer(clip, action, toy)) return;
     const wasLoading = clip === 'loading';
     reset();
+    bat = toy;
     const yaw = previousPose?.root.yaw ?? heading*Math.PI/4;
     heading = yaw*4/Math.PI;
     if (action === 'loading' && wasLoading) action = 'idle';
@@ -218,7 +221,6 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   }
 
   function pawHit() {
-    hit = true;
     sound('paw');
     if (reduced || (!bat && distance(grounded(), ball) > .35*size)) return;
     const delta = ball.x - pet.x;
@@ -230,7 +232,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   function animate(dt: number, now: number) {
     const hurry = clip === 'wake' && target && distance(pet, target) > size*.35;
     if (!grabbing && !demoDrag && (!target || (clip !== 'walk' && clip !== 'run'))) {
-      elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : 1);
+      elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : swats.speed);
     }
     if (grabbing || demoDrag) {
       pull(dt);
@@ -246,9 +248,12 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
         else if (still >= rest.sit) show('sit');
       }
     } else if (clip !== 'sleep') {
-      if (clip.startsWith('paw') && !hit && elapsed >= span()*pawContact) pawHit();
+      if (clip.startsWith('paw') && swats.contact(elapsed, span())) pawHit();
       if (elapsed >= span()) {
-        if (clip === 'roll' && wheel.continuing(now)) {
+        if (swats.next) {
+          bat = swats.next.toy;
+          show(swats.next.action, dir, true);
+        } else if (clip === 'roll' && wheel.continuing(now)) {
           elapsed %= span();
           sound('roll');
         } else {
@@ -303,8 +308,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     },
     paw(which, toy) {
       if (resting()) { command('wake'); return; }
-      command(which);
-      bat = toy;
+      command(which, toy);
     },
     roll(amount) {
       if (clip !== 'roll') command('roll');
@@ -359,7 +363,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   resize();
   raf = requestAnimationFrame(tick);
   return {
-    command,
+    command: (action: Command) => command(action),
     configure(settings: Settings) {
       muted = !!settings.muted;
       if (muted || paused()) audio.stop();
