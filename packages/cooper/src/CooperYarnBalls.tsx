@@ -124,7 +124,7 @@ export function CooperYarnBalls({ paused = false, reducedMotion }: Props) {
         lastMove = now;
         // Repeated presses before landing match the accelerated first hit instead of postponing it.
         if (ball.start > now) {
-          const rate = clamp(actions.pawLeft.duration / Math.max(.08, (now - lastDown) / 1000), 1, maxSwatRate);
+          const rate = clamp(Math.max(1.7, actions.pawLeft.duration * .385 / Math.max(.06, (now - lastDown) / 1000)), 1, maxSwatRate);
           strike = now + (ball.start - now) * strikeRate / rate;
           strikeRate = rate;
         } else {

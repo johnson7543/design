@@ -67,6 +67,7 @@ export function strideDuration(gait: keyof typeof gaits, distance: number) {
 
 // Pointer events can arrive in bursts. Keep the feet in phase with the travelled
 // distance, limiting very fast drags to the same cadence as a free run.
+export const maxWalkRate = 3.5*actions.walk.duration;
 export const maxRunRate = 4.6*actions.run.duration;
 
 export class DragStride {
@@ -317,12 +318,71 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest, roll: tilt - .25*nest },
     legs, ears, eyes: { closed, happy, dizzy }, mouth,
     tail: { phase: phase - .38*rear, lift: tailLift, ...(run && { trail: 1 }),
-      curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck), nest },
+      curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck), nest, swish: 0 },
   };
 }
 
 export type PetPose = ReturnType<typeof samplePose>;
-export const mixAngle = (a: number, b: number, t: number) => a + t*Math.atan2(sin(b-a), cos(b-a));
+export const wrapAngle = (rad: number) => Math.atan2(sin(rad), cos(rad));
+export const mixAngle = (a: number, b: number, t: number) => a + t*wrapAngle(b - a);
+
+// Layer a paw swat over idle, walk, or run so Cooper keeps striding and turning
+// while clicking around, matching the Cat Cursor playground controller.
+export function overlaySwatPose(
+  base: PetPose,
+  swat: 'pawLeft' | 'pawRight' | 'pawBoth',
+  time: number,
+  moving: number,
+  chained = false,
+): PetPose {
+  const direction = base.root.yaw * 4 / PI;
+  const hit = samplePose(swat, direction, time);
+  const p = clamp(moving);
+  if (p < .005) return hit;
+  const rest = samplePose(swat, direction, 0);
+  const t = hit.t;
+  const pawWeight = (chained ? 1 : smooth(t, 0, .1)) * (1 - smooth(t, .76, 1));
+  const addVec = (b: Vec, h: Vec, r: Vec, w: number): Vec => [
+    b[0] + (h[0] - r[0]) * w,
+    b[1] + (h[1] - r[1]) * w,
+    b[2] + (h[2] - r[2]) * w,
+  ];
+  const strikeLegs = swat === 'pawBoth' ? [0, 2] : swat === 'pawLeft' ? [0] : [2];
+  const legWeight = 1 - p;
+  const pelvisWeight = 1 - .55 * p;
+  const chestWeight = 1 - .3 * p;
+  const headWeight = 1 - .15 * p;
+  const rootWeight = 1 - .6 * p;
+  return {
+    ...base,
+    action: swat,
+    t,
+    root: {
+      ...base.root,
+      squash: mix(base.root.squash, hit.root.squash, rootWeight),
+    },
+    pelvis: addVec(base.pelvis, hit.pelvis, rest.pelvis, pelvisWeight),
+    chest: addVec(base.chest, hit.chest, rest.chest, chestWeight),
+    head: {
+      pos: addVec(base.head.pos, hit.head.pos, rest.head.pos, headWeight),
+      pitch: base.head.pitch + (hit.head.pitch - rest.head.pitch) * headWeight,
+      yaw: base.head.yaw + (hit.head.yaw - rest.head.yaw) * headWeight,
+      roll: base.head.roll + (hit.head.roll - rest.head.roll) * headWeight,
+    },
+    legs: base.legs.map((leg, i) => strikeLegs.includes(i)
+      ? { target: between(leg.target, hit.legs[i].target, pawWeight), curl: mix(leg.curl, hit.legs[i].curl, pawWeight) }
+      : { target: addVec(leg.target, hit.legs[i].target, rest.legs[i].target, legWeight),
+          curl: leg.curl + (hit.legs[i].curl - rest.legs[i].curl) * legWeight }),
+    ears: base.ears.map((ear, i) => ({
+      pitch: ear.pitch + (hit.ears[i].pitch - rest.ears[i].pitch) * headWeight,
+      splay: ear.splay + (hit.ears[i].splay - rest.ears[i].splay) * headWeight,
+    })),
+    tail: {
+      ...base.tail,
+      lift: base.tail.lift + (hit.tail.lift - rest.tail.lift) * headWeight,
+    },
+  };
+}
 
 // Blend targets before solving IK. This keeps paws connected through direction and gait changes.
 export function blendPose(a: PetPose, b: PetPose, t: number): PetPose {
@@ -343,6 +403,225 @@ export function blendPose(a: PetPose, b: PetPose, t: number): PetPose {
     mouth: m(a.mouth, b.mouth),
     tail: { phase: angle(a.tail.phase, b.tail.phase), lift: angle(a.tail.lift, b.tail.lift),
       trail: m(a.tail.trail ?? 0, b.tail.trail ?? 0),
-      curl: m(a.tail.curl, b.tail.curl), ground: m(a.tail.ground, b.tail.ground), nest: m(a.tail.nest, b.tail.nest) },
+      curl: m(a.tail.curl, b.tail.curl), ground: m(a.tail.ground, b.tail.ground), nest: m(a.tail.nest, b.tail.nest),
+      swish: m(a.tail.swish ?? 0, b.tail.swish ?? 0) },
   };
+}
+
+// Quintic Hermite decay from CatController (C2-continuous in pose value & velocity).
+function hermite(dur: number, t: number): [number, number] {
+  const u = Math.min(1, t / dur);
+  const u3 = u * u * u, u4 = u3 * u, u5 = u4 * u;
+  return [1 - 10 * u3 + 15 * u4 - 6 * u5, (u - 6 * u3 + 8 * u4 - 3 * u5) * dur];
+}
+
+// Channel layout for inertialization (51 channels; angles wrapped along shortest arc; tail decays 1.6x slower).
+const POSE_CHANNELS = 51;
+const ANGLE_CHANNEL = new Uint8Array(POSE_CHANNELS);
+for (const i of [6, 7, 8, 18, 19, 20, 40, 41, 42, 43, 44, 45]) ANGLE_CHANNEL[i] = 1;
+const TAIL_START = 44;
+
+function packPose(pose: PetPose, worldYaw: number, out: Float64Array) {
+  let k = 0;
+  out[k++] = pose.breath; out[k++] = pose.rest; out[k++] = pose.sit; out[k++] = pose.stretch; out[k++] = pose.tuck;
+  out[k++] = pose.mouth;
+  // Store action-local yaw so world heading never double-blends or drifts on locked actions.
+  out[k++] = wrapAngle(pose.root.yaw - worldYaw);
+  out[k++] = pose.root.pitch; out[k++] = pose.root.roll;
+  out[k++] = pose.root.pivot; out[k++] = pose.root.squash; out[k++] = pose.root.lift;
+  out[k++] = pose.pelvis[0]; out[k++] = pose.pelvis[1]; out[k++] = pose.pelvis[2];
+  out[k++] = pose.chest[0]; out[k++] = pose.chest[1]; out[k++] = pose.chest[2];
+  out[k++] = pose.head.yaw; out[k++] = pose.head.pitch; out[k++] = pose.head.roll;
+  out[k++] = pose.head.pos[0]; out[k++] = pose.head.pos[1]; out[k++] = pose.head.pos[2];
+  for (let i = 0; i < 4; i++) {
+    const leg = pose.legs[i];
+    out[k++] = leg.target[0]; out[k++] = leg.target[1]; out[k++] = leg.target[2]; out[k++] = leg.curl;
+  }
+  out[k++] = pose.ears[0].pitch; out[k++] = pose.ears[0].splay;
+  out[k++] = pose.ears[1].pitch; out[k++] = pose.ears[1].splay;
+  out[k++] = pose.tail.phase; out[k++] = pose.tail.lift;
+  out[k++] = pose.tail.trail ?? 0; out[k++] = pose.tail.curl;
+  out[k++] = pose.tail.ground; out[k++] = pose.tail.nest; out[k++] = pose.tail.swish ?? 0;
+}
+
+function unpackPose(template: PetPose, worldYaw: number, v: Float64Array): PetPose {
+  let k = 0;
+  const breath = v[k++], rest = clamp(v[k++]), sit = clamp(v[k++]), stretch = clamp(v[k++]), tuck = clamp(v[k++]);
+  const mouth = clamp(v[k++]);
+  const root = {
+    yaw: worldYaw + v[k++], pitch: v[k++], roll: v[k++],
+    pivot: v[k++], squash: clamp(v[k++], .4, 2), lift: v[k++],
+  };
+  const pelvis: Vec = [v[k++], v[k++], v[k++]];
+  const chest: Vec = [v[k++], v[k++], v[k++]];
+  const headYaw = v[k++], headPitch = v[k++], headRoll = v[k++];
+  const head = { yaw: headYaw, pitch: headPitch, roll: headRoll, pos: [v[k++], v[k++], v[k++]] as Vec };
+  const legs = [0, 1, 2, 3].map(() => {
+    const x = v[k++], y = v[k++], z = v[k++], curl = clamp(v[k++], 0, 2);
+    return { target: [x, y, z] as Vec, curl };
+  });
+  const ears = [
+    { pitch: v[k++], splay: v[k++] },
+    { pitch: v[k++], splay: v[k++] },
+  ];
+  const tail = {
+    phase: v[k++], lift: v[k++], trail: clamp(v[k++]),
+    curl: v[k++], ground: clamp(v[k++]), nest: clamp(v[k++]), swish: v[k++],
+  };
+  return { ...template, breath, rest, sit, stretch, tuck, mouth, root, pelvis, chest, head, legs, ears, tail };
+}
+
+/** C2-continuous pose inertialization matching CatController's quintic Hermite decay. */
+export class PoseInertializer {
+  private curr = new Float64Array(POSE_CHANNELS);
+  private prev = new Float64Array(POSE_CHANNELS);
+  private target = new Float64Array(POSE_CHANNELS);
+  private offset = new Float64Array(POSE_CHANNELS);
+  private velocity = new Float64Array(POSE_CHANNELS);
+  private primed = false;
+  private prevDt = 1 / 60;
+  private active: { dur: number; t: number; fresh: boolean } | null = null;
+
+  reset() {
+    this.primed = false;
+    this.active = null;
+  }
+
+  trigger(dur: number) {
+    if (!this.primed || dur <= 0) return;
+    this.active = { dur, t: 0, fresh: true };
+  }
+
+  apply(pose: PetPose, worldYaw: number, dt: number): PetPose {
+    packPose(pose, worldYaw, this.target);
+    if (!this.primed) {
+      this.curr.set(this.target);
+      this.prev.set(this.target);
+      this.primed = true;
+      return pose;
+    }
+    if (this.active) {
+      const a = this.active;
+      if (a.fresh) {
+        a.fresh = false;
+        const step = Math.max(this.prevDt, 1 / 240);
+        for (let i = 0; i < POSE_CHANNELS; i++) {
+          let d = this.curr[i] - this.target[i];
+          let v = this.curr[i] - this.prev[i];
+          if (ANGLE_CHANNEL[i]) { d = wrapAngle(d); v = wrapAngle(v); }
+          v /= step;
+          const cap = 3 * Math.abs(d) / a.dur;
+          this.offset[i] = d;
+          this.velocity[i] = v * d > 0 ? Math.sign(v) * Math.min(Math.abs(v), cap * .5)
+            : Math.sign(v) * Math.min(Math.abs(v), cap);
+        }
+      }
+      a.t += dt;
+      const body = hermite(a.dur, a.t);
+      const tail = hermite(a.dur * 1.6, a.t);
+      for (let i = 0; i < POSE_CHANNELS; i++) {
+        const h = i >= TAIL_START ? tail : body;
+        this.target[i] += this.offset[i] * h[0] + this.velocity[i] * h[1];
+      }
+      if (a.t >= a.dur * 1.6) this.active = null;
+    }
+    this.prev.set(this.curr);
+    this.curr.set(this.target);
+    if (dt > 1e-4) this.prevDt = dt;
+    return unpackPose(pose, worldYaw, this.target);
+  }
+}
+
+/**
+ * Critically damped spring turning (with 180-degree flip hysteresis) and
+ * 4-substep secondary motion (acceleration lean, banking, tail swish, look-ahead),
+ * ported from CatController (RA + oV).
+ */
+export class MotionPhysics {
+  yaw = 0;
+  yawVel = 0;
+  private flipLock = 0;
+  private vx = 0; private vz = 0;
+  private tx = 0; private tz = 0;
+  private ax = 0; private az = 0;
+  private tailX = 0; private tailV = 0;
+  private lookYaw = 0;
+  private weight = 1;
+
+  reset(yaw = this.yaw) {
+    this.yaw = wrapAngle(yaw);
+    this.yawVel = 0;
+    this.flipLock = 0;
+    this.vx = this.vz = this.tx = this.tz = this.ax = this.az = 0;
+    this.tailX = this.tailV = this.lookYaw = 0;
+    this.weight = 1;
+  }
+
+  snap(yaw: number) {
+    this.yaw = wrapAngle(yaw);
+    this.yawVel = 0;
+    this.flipLock = 0;
+  }
+
+  steer(targetYaw: number, dt: number, stiffness = 21, maxVel = 17) {
+    let diff = wrapAngle(targetYaw - this.yaw);
+    if (Math.abs(diff) > 2.6 && !this.flipLock) this.flipLock = sin(this.yaw) > 0 ? -1 : 1;
+    if (Math.abs(diff) > 2.4 && this.flipLock && Math.sign(diff) !== this.flipLock) diff += tau * this.flipLock;
+    else this.flipLock = Math.abs(diff) > .6 ? Math.sign(diff) : 0;
+    const accel = stiffness * stiffness * diff - 2 * stiffness * this.yawVel;
+    this.yawVel = clamp(this.yawVel + accel * dt, -maxVel, maxVel);
+    this.yaw = wrapAngle(this.yaw + this.yawVel * dt);
+    return this.yaw;
+  }
+
+  /** Apply CatController-style secondary inertia (lean, bank, tail swish, look-ahead). */
+  applySecondary(pose: PetPose, dt: number, velX: number, velZ: number, targetYaw: number, activeWeight: number): PetPose {
+    this.weight += (activeWeight - this.weight) * (1 - Math.exp(-dt / .09));
+    const sub = dt / 4;
+    for (let i = 0; i < 4; i++) {
+      this.vx += (velX - this.vx) * (1 - Math.exp(-sub / .03));
+      this.vz += (velZ - this.vz) * (1 - Math.exp(-sub / .03));
+      this.ax += ((this.vx - this.tx) * 300 - this.ax * 17) * sub;
+      this.az += ((this.vz - this.tz) * 300 - this.az * 17) * sub;
+      this.tx += this.ax * sub;
+      this.tz += this.az * sub;
+      this.tailV += ((clamp(this.yawVel, -9, 9) * .075 - this.tailX) * 210 - this.tailV * 13) * sub;
+      this.tailX += this.tailV * sub;
+    }
+    const w = this.weight;
+    const speedMag = Math.hypot(velX, velZ);
+    const lookTarget = w > .5 && speedMag > 3
+      ? clamp(wrapAngle(targetYaw - this.yaw), -.65, .65) * .65
+      : 0;
+    this.lookYaw += (lookTarget - this.lookYaw) * (1 - Math.exp(-dt / .055));
+    if (w < .005) return pose;
+
+    const c = cos(this.yaw), s = sin(this.yaw);
+    const jx = this.tx - this.vx, jz = this.tz - this.vz;
+    const fwd = .22 * Math.tanh((jx * s + jz * c) * .04) * w;
+    const lat = .14 * Math.tanh((jx * c - jz * s) * .032) * w;
+    const swish = .75 * Math.tanh(this.tailX / .75) * w;
+    const headLook = this.lookYaw * w;
+
+    return {
+      ...pose,
+      pelvis: [pose.pelvis[0] + lat * .3, pose.pelvis[1], pose.pelvis[2] + fwd * .4],
+      chest: [pose.chest[0] + lat * .6, pose.chest[1] - Math.abs(fwd) * .12, pose.chest[2] + fwd * .8],
+      head: {
+        pos: [pose.head.pos[0] + lat * 1.1, pose.head.pos[1] - Math.abs(fwd) * .24, pose.head.pos[2] + fwd * 1.3],
+        pitch: pose.head.pitch + fwd * .48,
+        yaw: pose.head.yaw + headLook,
+        roll: pose.head.roll - lat * .45 - headLook * .12,
+      },
+      ears: pose.ears.map(ear => ({
+        ...ear,
+        pitch: ear.pitch + Math.max(0, -fwd) * .45,
+      })),
+      tail: {
+        ...pose.tail,
+        swish: (pose.tail.swish ?? 0) + swish,
+        lift: pose.tail.lift + .22 * Math.tanh(fwd * 1.1),
+      },
+    };
+  }
 }

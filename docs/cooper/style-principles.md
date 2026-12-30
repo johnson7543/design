@@ -130,29 +130,38 @@ from the angle on screen.
 
 In the cursor, accumulate two pixels of travel before steering so a small
 hover shift cannot redirect a click. Move the click point on every event.
-Smooth the pointer speed and keep the stride in phase when switching between
-walking and running. Quicken the run as the pointer travels more body lengths
-per second, up to 4.6 strides per second. Keep the Playground run at 0.44 seconds
-per stride at 1×. Left, right and middle clicks swat with the corresponding
-paws.
+Steer heading with a critically damped second-order spring and 180° flip
+hysteresis so Cooper turns smoothly along the shortest arc without
+oscillating on reversals. Layer subtle secondary inertia on active poses
+(acceleration lean, turn banking, spring tail swish and look-ahead). Smooth
+the pointer speed and keep the stride in phase when switching between walking
+and running, blending pose transitions with C2 quintic Hermite inertialization
+(with 1.6× slower tail decay). Quicken walking up to 3.5 strides per second
+and running up to 4.6 strides per second as the pointer travels more body
+lengths per second. Keep the Playground run at 0.44 seconds per stride at 1×.
+Left, right and middle clicks swat with the corresponding paws.
 
-On the cursor and interactive canvas, let a swat finish even during rapid
-clicks or taps. Keep only the most recent follow-up, including its paw and
-yarn target. Measure the smoothed interval between consecutive clicks or
-taps and scale swat playback continuously from 1× up to 3.2× so single
-clicks stay at their full duration while rapid clicking speeds up in rhythm
-with the input, with a slight recovery boost while a follow-up is waiting.
-Scale swat pose blending and cursor-to-paw alignment with the same rate so
-rapid swats stay crisp and hit the gold point. Pause longer than 0.65 s,
-drag, hide the cursor or start a different action to reset the click
-cadence and clear any pending swat. Never delay or filter the host app's
-clicks.
+On the cursor and interactive canvas, layer paw swats over `idle`, `walk` and
+`run` so Cooper keeps striding and turning along the shortest arc when you
+click around while moving, while stationary swats play the full-body gesture.
+Let every swat land even during rapid clicks or taps and queue up to three
+follow-up swats (replacing the last queued slot if flooded) so rapid combos
+stay responsive without building an unbounded backlog. Measure the smoothed
+interval between consecutive clicks or taps to scale swat speed continuously
+from 1× up to 2.2× pre-hit (with 1.25× post-hit recovery, and at least 1.7×
+while follow-ups are queued). Right after contact (`pawContact + 0.08`),
+chain queued swats smoothly into the next paw lift (`t = 0.10`) over a short
+pose blend, then finish full recovery when the burst ends. Scale swat pose
+blending and cursor-to-paw alignment with the active swat rate so rapid swats
+stay crisp and hit the gold point. Pause longer than 0.65 s, drag, hide the
+cursor or start a different action to reset the click cadence and clear any
+pending swats. Never delay or filter the host app's clicks.
 
 For primary-button drags and native drag-and-drop, show
 **Run** while the item moves. Let brief left-clicks while moving finish
 their swat instead of promoting small button-down travel into a drag; enter
 drag immediately for native drag-and-drop and active `[data-dragging]`
-targets past five pixels, immediately past 28 pixels from a stationary
+targets past five pixels, immediately past 20 pixels from a stationary
 press, or after holding past five pixels for 180 ms. Advance the stride by distance relative to
 Cooper's size, with the same cadence limit as a free run. Drive the hind
 legs, hips and tail through the run cycle. Alternate short front steps so

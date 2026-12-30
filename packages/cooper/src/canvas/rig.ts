@@ -106,7 +106,7 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   };
 
   const tail: Point[] = [];
-  const { phase, lift, ground, nest, curl, trail = 0 } = p.tail;
+  const { phase, lift, ground, nest, curl, trail = 0, swish = 0 } = p.tail;
   // The root follows the hips. Unhook the tip at a run and send the
   // wave down the chain without changing segment lengths mid-stride.
   const root = .29 + trail*.095*cos(phase-.44);
@@ -122,7 +122,7 @@ export function solve(p: PetPose, elevation = spec.elevation) {
     const wag = sin(phase - f*2.7 + trail*.73);
     const angle = lift + raisedTail*(1.12*f + .13*sin(phase*2 - 3*f))
       + (.05 + .1*f)*wag + flick*(f-.5);
-    const side = (.19+.22*f)*(1-.28*trail)*wag;
+    const side = clamp((.19+.22*f)*(1-.28*trail)*wag - swish*(.35+.45*f), -.88, .88);
     const arc = sqrt(1-side*side);
     const raised: Vec = [side, arc*sin(angle), -arc*cos(angle)];
     const az = .42 + .31*nest + curl*f + (.32-.28*nest)*wag;

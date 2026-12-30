@@ -7,24 +7,49 @@ type Shake = 'purr360' | 'spinFall';
 
 // Shared timing for the app cursor and the dedicated canvas, in seconds.
 export const rest = { sit: 1, lieDown: 2.2 };
-export const maxSwatRate = 3.2;
+export const maxSwatRate = 2.2;
+const swatChainStart = .1;
+const swatChainAfter = pawContact + .08;
+const maxSwatQueue = 3;
 export const isPaw = (action: Action | 'yarn'): action is Paw =>
   action === 'pawLeft' || action === 'pawRight' || action === 'pawBoth';
 export const pawFor = (event: PointerEvent): Paw =>
   event.button === 1 ? 'pawBoth' : event.button === 2 || event.ctrlKey ? 'pawRight' : 'pawLeft';
 
-/** Keep one follow-up swat and pace playback to the user's clicking speed. */
+export interface SwatStep {
+  hit?: { action: Paw; toy: boolean };
+  chained: boolean;
+  finished: boolean;
+}
+
+/**
+ * Layer paw swats over locomotion, chaining queued clicks right after contact
+ * and scaling playback speed to match clicking cadence.
+ */
 export class SwatQueue {
-  next?: { action: Paw; toy: boolean };
-  private active = false;
+  active?: { action: Paw; toy: boolean };
+  elapsed = 0;
+  chained = false;
+  moving = 0;
+  private queue: { action: Paw; toy: boolean }[] = [];
   private landed = false;
-  private duration = actions.pawLeft.duration;
   private lastClick?: number;
   private cadence = 0;
   private pace = 1;
 
   private updatePace() {
-    this.pace = this.cadence ? clamp(this.duration / this.cadence, 1, maxSwatRate) : 1;
+    if (!this.active) {
+      this.pace = 1;
+      return;
+    }
+    const duration = actions[this.active.action].duration;
+    const chainedSpan = (swatChainAfter - swatChainStart) * duration;
+    const fromCadence = this.cadence
+      ? this.queue.length
+        ? Math.max(1.7, chainedSpan / this.cadence)
+        : duration * .75 / this.cadence
+      : this.queue.length ? 1.7 : 1;
+    this.pace = clamp(fromCadence, 1, maxSwatRate);
   }
 
   private record(now: number) {
@@ -32,36 +57,83 @@ export class SwatQueue {
       const gap = (now - this.lastClick) / 1000;
       if (gap > .65) this.cadence = 0;
       else {
-        const clamped = Math.max(.08, gap);
+        const clamped = Math.max(.06, gap);
         this.cadence = this.cadence ? mix(this.cadence, clamped, 1 - Math.exp(-clamped / .12)) : clamped;
       }
     }
     this.lastClick = now;
-    this.updatePace();
   }
 
-  /** Record a paw input. Returns true when buffered behind an active swat. */
-  press(current: Action, action: Action | 'yarn', toy = false, now = performance.now()) {
+  /** Record a paw input. Starts immediately or queues up to 3 follow-ups. */
+  press(action: Action | 'yarn', toy = false, now = performance.now()) {
     if (!isPaw(action)) return false;
     this.record(now);
-    if (!current.startsWith('paw')) return false;
-    this.next = { action, toy };
+    if (!this.active) {
+      this.active = { action, toy };
+      this.elapsed = 0;
+      this.chained = false;
+      this.landed = false;
+      this.queue.length = 0;
+      this.updatePace();
+      return true;
+    }
+    if (this.queue.length < maxSwatQueue) this.queue.push({ action, toy });
+    else this.queue[maxSwatQueue - 1] = { action, toy };
+    this.updatePace();
     return true;
   }
 
-  start(action: Paw) {
-    this.active = true;
-    this.next = undefined;
-    this.landed = false;
-    this.duration = actions[action].duration;
-    this.updatePace();
+  /** Advance active swat, firing contact and chaining queued swats after impact. */
+  step(dt: number, isMoving: boolean): SwatStep {
+    const result: SwatStep = { chained: false, finished: false };
+    if (!this.active) {
+      this.moving = 0;
+      return result;
+    }
+    const target = isMoving ? 1 : 0;
+    this.moving = this.elapsed === 0 && !this.chained
+      ? target
+      : mix(this.moving, target, 1 - Math.exp(-dt / .05));
+    const duration = actions[this.active.action].duration;
+    this.elapsed += dt * this.speed;
+    let justHit = false;
+    if (!this.landed && this.elapsed >= duration * pawContact) {
+      this.landed = true;
+      justHit = true;
+      result.hit = this.active;
+    }
+    // Let the impact pose land, then chain directly into the next paw lift.
+    if (this.queue.length && this.landed && !justHit && this.elapsed >= duration * swatChainAfter) {
+      const next = this.queue.shift()!;
+      this.active = next;
+      this.elapsed = actions[next.action].duration * swatChainStart;
+      this.chained = true;
+      this.landed = false;
+      this.updatePace();
+      result.chained = true;
+      return result;
+    }
+    if (this.elapsed >= duration) {
+      this.active = undefined;
+      this.elapsed = 0;
+      this.chained = false;
+      this.landed = false;
+      this.moving = 0;
+      this.pace = 1;
+      result.finished = true;
+    }
+    return result;
   }
 
-  /** Leave the current swat while retaining recent click cadence for the next click. */
+  /** Cancel active/queued swats while retaining recent click cadence. */
   clear() {
-    this.active = false;
-    this.next = undefined;
+    this.active = undefined;
+    this.elapsed = 0;
+    this.chained = false;
     this.landed = false;
+    this.moving = 0;
+    this.queue.length = 0;
+    this.pace = 1;
   }
 
   /** Clear pending swats and click cadence on unrelated gestures or teardown. */
@@ -69,19 +141,12 @@ export class SwatQueue {
     this.clear();
     this.lastClick = undefined;
     this.cadence = 0;
-    this.pace = 1;
   }
 
-  // Match the full swat to click speed, with a slight recovery boost while a follow-up waits.
+  // Match click speed, and recover faster after contact (1.25x, like Cat Cursor).
   get speed() {
     if (!this.active) return 1;
-    return Math.min(maxSwatRate, this.pace * (this.landed && this.next ? 1.25 : 1));
-  }
-
-  contact(elapsed: number, duration: number) {
-    if (this.landed || elapsed < duration*pawContact) return false;
-    this.landed = true;
-    return true;
+    return Math.min(maxSwatRate * 1.25, this.pace * (this.landed ? 1.25 : 1));
   }
 }
 

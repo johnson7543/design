@@ -143,10 +143,10 @@ try {
       }
     }
     hits.length = 0;
-    for (const action of ['pawRight', 'pawLeft', 'pawRight', 'pawBoth']) player.command(action);
+    for (const action of ['pawRight', 'pawLeft', 'pawRight', 'pawLeft', 'pawBoth']) player.command(action);
     await waitForClip(canvas, 'pawRight');
     await waitForClip(canvas, 'idle');
-    if (hits.join() !== 'pawRight,pawBoth') throw Error('Canvas click burst landed ' + hits);
+    if (hits.join() !== 'pawRight,pawLeft,pawRight,pawBoth') throw Error('Canvas click burst landed ' + hits);
     player.command('meow');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (canvas.dataset.clip !== 'meow') throw Error('Module command failed');
@@ -287,13 +287,14 @@ try {
     for (const [mode, lastButton, followUp] of [['beside', 2, 'pawRight'], ['replace', 0, 'pawLeft']]) {
       cursor.configure({ mode });
       let clientX = 552, clientY = 220;
-      // A burst during lift must land, speed up with click cadence, and recover before one final swat.
+      // A burst during lift must land, chain queued swats faster than 1x, and cap backlog at 3.
       hits.length = 0;
       const click = button => {
         for (const type of ['pointerdown', 'pointerup']) {
           observe(new PointerEvent(type, { ...mouse, clientX, clientY, button }), 'pawLeft');
         }
       };
+      const burstStart = performance.now();
       click(0);
       await frame();
       await frame();
@@ -301,21 +302,20 @@ try {
       for (const button of [0, 0, 1, 0, lastButton]) click(button);
       await frame();
       if (mirrored.t <= lift) throw Error('Fast clicks rewound the paw lift in ' + mode);
-      // A second swat with the same paw starts a new cycle without changing the clip.
       let recovery = 0;
       const deadline = performance.now() + 2000;
-      while (mirrored.action === 'pawLeft' && mirrored.t >= recovery && performance.now() < deadline) {
-        recovery = mirrored.t;
+      while (overlay.dataset.clip !== 'idle' && performance.now() < deadline) {
+        if (mirrored.action === followUp) recovery = Math.max(recovery, mirrored.t);
         await frame();
       }
-      const followUpStart = performance.now();
-      await waitForClip(overlay, 'idle');
-      const fastSwatMs = performance.now() - followUpStart;
-      if (recovery < .72 || hits.join() !== 'pawLeft,' + followUp) {
+      const burstMs = performance.now() - burstStart;
+      const expectedHits = ['pawLeft', 'pawLeft', 'pawLeft', followUp].join();
+      if (overlay.dataset.clip !== 'idle' || recovery < .72 || hits.join() !== expectedHits) {
         throw Error('Incomplete cursor burst in ' + mode + ': ' + recovery + ' / ' + hits);
       }
-      if (fastSwatMs >= 260) {
-        throw Error('Rapid click follow-up stayed slow in ' + mode + ': ' + Math.round(fastSwatMs) + ' ms');
+      const avgBurstSwatMs = burstMs / 4;
+      if (avgBurstSwatMs >= 240) {
+        throw Error('Rapid chained clicks stayed slow in ' + mode + ': ' + Math.round(avgBurstSwatMs) + ' ms/swat');
       }
       const move = (dx, dy, clip = 'run') => {
         clientX += dx;
@@ -358,34 +358,41 @@ try {
       click(0);
       await waitForClip(overlay, 'idle');
       const singleSwatMs = performance.now() - singleStart;
-      if (singleSwatMs < 350 || fastSwatMs >= singleSwatMs * .65) {
-        throw Error(`Click speed did not scale in ${mode}: single ${Math.round(singleSwatMs)} ms, fast ${Math.round(fastSwatMs)} ms`);
+      if (singleSwatMs < 300 || avgBurstSwatMs >= singleSwatMs * .65) {
+        throw Error(`Click speed did not scale in ${mode}: single ${Math.round(singleSwatMs)} ms, burst ${Math.round(avgBurstSwatMs)} ms/swat`);
       }
-      // Left-clicking while moving must complete the swat instead of aborting into a drag.
+      // Left-clicking while moving must complete the swat while keeping steering and stride active.
       hits.length = 0;
       for (let i = 0; i < 4; i++) {
         clientX -= 8;
         document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX, clientY }));
         await frame();
       }
+      const startYaw = mirrored.root.yaw;
       observe(new PointerEvent('pointerdown', { ...mouse, clientX, clientY, button: 0, buttons: 1 }), 'pawLeft');
       for (let i = 0; i < 3; i++) {
-        clientX -= 10;
+        clientX -= 8;
+        clientY += 8;
         observe(new PointerEvent('pointermove', { ...mouse, clientX, clientY, buttons: 1 }), 'pawLeft');
         await frame();
       }
       if (overlay.dataset.holding) throw Error('Left-click while moving triggered drag in ' + mode);
       document.body.dispatchEvent(new PointerEvent('pointerup', { ...mouse, clientX, clientY, button: 0 }));
       let moveRecovery = 0;
+      let turnedWhileSwatting = false;
       const moveDeadline = performance.now() + 2000;
       while (mirrored.action === 'pawLeft' && performance.now() < moveDeadline) {
         moveRecovery = Math.max(moveRecovery, mirrored.t);
-        clientX -= 4;
+        if (Math.abs(Math.atan2(Math.sin(mirrored.root.yaw - startYaw), Math.cos(mirrored.root.yaw - startYaw))) > .15) {
+          turnedWhileSwatting = true;
+        }
+        clientX -= 3;
+        clientY += 5;
         document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX, clientY }));
         await frame();
       }
-      if (moveRecovery < .72 || hits.join() !== 'pawLeft' || !['walk', 'run'].includes(overlay.dataset.clip)) {
-        throw Error(`Left-click while moving failed in ${mode}: ${moveRecovery} / ${hits} / ${overlay.dataset.clip}`);
+      if (moveRecovery < .72 || !turnedWhileSwatting || hits.join() !== 'pawLeft' || !['walk', 'run'].includes(overlay.dataset.clip)) {
+        throw Error(`Left-click while moving failed in ${mode}: ${moveRecovery} / turn=${turnedWhileSwatting} / ${hits} / ${overlay.dataset.clip}`);
       }
       await waitForClip(overlay, 'idle');
     }

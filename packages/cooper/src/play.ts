@@ -1,6 +1,6 @@
-import { bindGestures, distance, isPaw, rest, SwatQueue, WheelRoll, type Point } from './gestures.js';
+import { bindGestures, distance, isPaw, rest, SwatQueue, WheelRoll, type Paw, type Point } from './gestures.js';
 import { CooperAudio } from './audio.js';
-import { actions, blendPose, clamp, DragStride, mixAngle, sampleDragPose, samplePose, smooth,
+import { actions, clamp, DragStride, mixAngle, overlaySwatPose, PoseInertializer, sampleDragPose, samplePose,
   startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
 import { span as cellSpan } from './canvas/contours.js';
 import { black, type Coat } from './canvas/rig.js';
@@ -47,7 +47,8 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   let maximum = options.size;
   let coat = options.coat ?? black, bones = !!options.bones;
   let ratio = 1, heading = 1, dirty = true;
-  let previousPose: PetPose | undefined, sourcePose: PetPose | undefined, blend = 1;
+  let previousPose: PetPose | undefined;
+  const inertial = new PoseInertializer();
   let width = 0, height = 0, size = 0, radius = 0;
   const pet = { x: 0, y: 0 };
   const ball = { x: 0, y: 0, vx: 0, vy: 0, rotation: 0 };
@@ -55,7 +56,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   let clip: Action = 'idle', dir = 1, elapsed = 0, still = 0;
   let last: PlayFrame | undefined;
   let previous = performance.now(), raf = 0;
-  let grabbing = false, demoDrag = false, demoWalk = false, bat = false;
+  let grabbing = false, demoDrag = false, demoWalk = false;
   const swats = new SwatQueue();
   const wheel = new WheelRoll();
   const drag = new DragStride();
@@ -70,13 +71,13 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     dirty = true;
     const changed = clip !== next || restart;
     if (changed) {
-      sourcePose = previousPose;
-      blend = reduced || restart && next === clip && !next.startsWith('paw') ? 1 : 0;
+      if (!reduced && !(restart && next === clip)) {
+        const blendDur = next === 'idle' ? .17 : next === 'walk' || next === 'run' ? (clip === 'idle' ? .13 : .11) : .15;
+        inertial.trigger(blendDur);
+      }
       if (clip === 'purr360' || clip === 'roll' || clip === 'meow') audio.stop();
       if (!muted) audio.playAction(next);
-      if (isPaw(next)) swats.start(next);
-      else if (free.has(next)) swats.clear();
-      else swats.reset();
+      if (!free.has(next)) swats.reset();
       elapsed = startTime(clip, next, restart ? 0 : elapsed);
     }
     clip = next;
@@ -85,7 +86,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
 
   function reset() {
     still = 0;
-    demoDrag = demoWalk = grabbing = bat = false;
+    demoDrag = demoWalk = grabbing = false;
     drag.reset();
     demoTime = 0;
     wheel.reset();
@@ -115,6 +116,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     pet.y = height/2;
     reset();
     swats.reset();
+    inertial.reset();
     placeBall(pet.x + .36*size, pet.y + .27*size);
     ball.rotation = ball.vx = ball.vy = 0;
     if (clip === 'walk' || clip === 'run') show('idle', heading);
@@ -137,10 +139,25 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   function command(action: Command, toy = false) {
     if (paused()) return;
     unlock();
-    if (swats.press(clip, action, toy)) return;
+    if (isPaw(action)) {
+      const fresh = !swats.active;
+      if (grabbing || demoDrag || !free.has(clip) || clip === 'sit') {
+        const yaw = previousPose?.root.yaw ?? heading*Math.PI/4;
+        heading = yaw*4/Math.PI;
+        reset();
+        show('idle', heading, true);
+      } else {
+        still = 0;
+      }
+      swats.press(action, toy);
+      if (fresh && !reduced) inertial.trigger(.07);
+      dirty = true;
+      return;
+    }
     const wasLoading = clip === 'loading';
     reset();
-    bat = toy;
+    if (action === 'idle') swats.clear();
+    else swats.reset();
     const yaw = previousPose?.root.yaw ?? heading*Math.PI/4;
     heading = yaw*4/Math.PI;
     if (action === 'loading' && wasLoading) action = 'idle';
@@ -223,11 +240,11 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     }
   }
 
-  function pawHit() {
+  function pawHit(paw: Paw, toy: boolean) {
     sound('paw');
-    if (reduced || (!bat && distance(grounded(), ball) > .35*size)) return;
+    if (reduced || (!toy && distance(grounded(), ball) > .35*size)) return;
     const delta = ball.x - pet.x;
-    const sign = delta === 0 ? (clip === 'pawLeft' ? 1 : -1) : Math.sign(delta);
+    const sign = delta === 0 ? (paw === 'pawLeft' ? 1 : -1) : Math.sign(delta);
     ball.vx = sign*Math.max(170, size*1.7);
     ball.vy = Math.max(-280, (ball.y - grounded().y)*3) - 65;
   }
@@ -235,7 +252,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
   function animate(dt: number, now: number) {
     const hurry = clip === 'wake' && target && distance(pet, target) > size*.35;
     if (!grabbing && !demoDrag && (!target || (clip !== 'walk' && clip !== 'run'))) {
-      elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : swats.speed);
+      elapsed += dt*(clip === 'roll' ? wheel.speed : hurry ? span()/.26 : 1);
     }
     if (grabbing || demoDrag) {
       pull(dt);
@@ -245,18 +262,14 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
       else if ((clip === 'walk' || clip === 'run') && elapsed >= span()) {
         demoWalk = false;
         show('idle');
-      } else if (clip !== 'loading' && !reduced) {
+      } else if (clip !== 'loading' && !swats.active && !reduced) {
         still += dt;
         if (still >= rest.lieDown) show('lieDown');
         else if (still >= rest.sit) show('sit');
       }
     } else if (clip !== 'sleep') {
-      if (clip.startsWith('paw') && swats.contact(elapsed, span())) pawHit();
       if (elapsed >= span()) {
-        if (swats.next) {
-          bat = swats.next.toy;
-          show(swats.next.action, dir, true);
-        } else if (clip === 'roll' && wheel.continuing(now)) {
+        if (clip === 'roll' && wheel.continuing(now)) {
           elapsed %= span();
           sound('roll');
         } else {
@@ -264,9 +277,15 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
         }
       }
     }
+    if (swats.active) {
+      const step = swats.step(dt, clip === 'walk' || clip === 'run');
+      if (step.hit) pawHit(step.hit.action, step.hit.toy);
+      if (step.chained && !reduced) inertial.trigger(.07);
+      if (step.finished) still = 0;
+    }
     const moving = ball.vx || ball.vy || grabbing || demoDrag || target;
     if (!grabbing && !demoDrag && !reduced) rollYarn(ball, dt, width, height, radius);
-    if (!reduced || dirty || moving || !actions[clip].loop || demoWalk || clip === 'purr360') paint(dt);
+    if (!reduced || dirty || moving || !!swats.active || !actions[clip].loop || demoWalk || clip === 'purr360') paint(dt);
   }
 
   function paint(dt: number) {
@@ -276,19 +295,21 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     const time = reduced && loop && clip !== 'purr360' && !demoWalk ? 0 : elapsed;
     heading = reduced ? dir : mixAngle(heading*Math.PI/4, dir*Math.PI/4, 1-Math.exp(-17*dt))*4/Math.PI;
     const facing = (Math.round(heading)%8+8)%8;
-    const sample = grabbing || demoDrag ? sampleDragPose(heading, reduced ? 0 : elapsed, clip === 'run')
+    const swatAction = swats.active?.action;
+    const baseSample = grabbing || demoDrag ? sampleDragPose(heading, reduced ? 0 : elapsed, clip === 'run')
       : samplePose(clip, heading, clip === 'roll' ? wheel.time(time, duration) : time);
-    const blendTime = clip.startsWith('paw') || clip === 'roll' ? .07 : clip === 'run' ? .09 : .16;
-    const blendRate = clip === 'roll' ? wheel.speed : clip.startsWith('paw') ? swats.speed : 1;
-    blend = Math.min(1, blend + dt*blendRate/blendTime);
-    previousPose = sourcePose && blend < 1 ? blendPose(sourcePose, sample, smooth(blend, 0, 1)) : sample;
+    const sample = swatAction
+      ? overlaySwatPose(baseSample, swatAction, swats.elapsed, swats.moving, swats.chained)
+      : baseSample;
+    previousPose = reduced ? sample : inertial.apply(sample, heading*Math.PI/4, dt);
     ctx.clearRect(0,0,width,height);
     drawCooper(ctx, { x: pet.x, y: pet.y, size, pose: previousPose, bones, coat, shadow: true });
     yarn(ctx, ball.x, ball.y, radius, ball.rotation);
     const dragging = grabbing || demoDrag;
-    if (!last || last.clip !== clip || last.dir !== facing || last.dragging !== dragging) {
-      last = { clip, dir: facing, dragging };
-      area.dataset.clip = clip;
+    const activeClip = swatAction ?? clip;
+    if (!last || last.clip !== activeClip || last.dir !== facing || last.dragging !== dragging) {
+      last = { clip: activeClip, dir: facing, dragging };
+      area.dataset.clip = activeClip;
       area.dataset.direction = String(facing);
       options.onChange?.(last);
     }
@@ -321,6 +342,7 @@ export function mountCooper(area: HTMLCanvasElement, options: PlayOptions = {}) 
     shake(name) { if (clip !== 'spinFall') command(name); },
     grab(point) {
       reset();
+      swats.reset();
       grabbing = true;
       area.dataset.holding = 'true';
       area.style.cursor = 'grabbing';
