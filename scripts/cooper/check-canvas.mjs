@@ -361,6 +361,33 @@ try {
       if (singleSwatMs < 350 || fastSwatMs >= singleSwatMs * .65) {
         throw Error(`Click speed did not scale in ${mode}: single ${Math.round(singleSwatMs)} ms, fast ${Math.round(fastSwatMs)} ms`);
       }
+      // Left-clicking while moving must complete the swat instead of aborting into a drag.
+      hits.length = 0;
+      for (let i = 0; i < 4; i++) {
+        clientX -= 8;
+        document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX, clientY }));
+        await frame();
+      }
+      observe(new PointerEvent('pointerdown', { ...mouse, clientX, clientY, button: 0, buttons: 1 }), 'pawLeft');
+      for (let i = 0; i < 3; i++) {
+        clientX -= 10;
+        observe(new PointerEvent('pointermove', { ...mouse, clientX, clientY, buttons: 1 }), 'pawLeft');
+        await frame();
+      }
+      if (overlay.dataset.holding) throw Error('Left-click while moving triggered drag in ' + mode);
+      document.body.dispatchEvent(new PointerEvent('pointerup', { ...mouse, clientX, clientY, button: 0 }));
+      let moveRecovery = 0;
+      const moveDeadline = performance.now() + 2000;
+      while (mirrored.action === 'pawLeft' && performance.now() < moveDeadline) {
+        moveRecovery = Math.max(moveRecovery, mirrored.t);
+        clientX -= 4;
+        document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX, clientY }));
+        await frame();
+      }
+      if (moveRecovery < .72 || hits.join() !== 'pawLeft' || !['walk', 'run'].includes(overlay.dataset.clip)) {
+        throw Error(`Left-click while moving failed in ${mode}: ${moveRecovery} / ${hits} / ${overlay.dataset.clip}`);
+      }
+      await waitForClip(overlay, 'idle');
     }
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.

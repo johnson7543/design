@@ -148,8 +148,12 @@ drag, hide the cursor or start a different action to reset the click
 cadence and clear any pending swat. Never delay or filter the host app's
 clicks.
 
-For primary-button drags over five pixels and native drag-and-drop, show
-**Run** while the item moves. Advance the stride by distance relative to
+For primary-button drags and native drag-and-drop, show
+**Run** while the item moves. Let brief left-clicks while moving finish
+their swat instead of promoting small button-down travel into a drag; enter
+drag immediately for native drag-and-drop and active `[data-dragging]`
+targets past five pixels, immediately past 28 pixels from a stationary
+press, or after holding past five pixels for 180 ms. Advance the stride by distance relative to
 Cooper's size, with the same cadence limit as a free run. Drive the hind
 legs, hips and tail through the run cycle. Alternate short front steps so
 one paw always reaches the item. Use the planted paw to keep the grab point

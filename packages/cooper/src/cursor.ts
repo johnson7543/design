@@ -56,6 +56,9 @@ const native = [
 const inactive = { command() {}, configure() {}, destroy() {} };
 const free = new Set<Action>(['idle', 'walk', 'run', 'sit']);
 const pointerClearance = 12;
+const dragDelay = 180;
+const stationaryDragDistance = 28;
+type Press = Point & { time: number; moving: boolean; moved: boolean; target: Element };
 
 /** Attach one passive, mouse-only cursor to the current document. */
 export function mountCooperCursor(options: CursorOptions = {}) {
@@ -90,9 +93,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let size = 0, extent = 0, ratio = 0, x = 0, y = 0;
   let steerX = 0, steerY = 0;
   let offsetX = 0, offsetY = 0, placed = false;
-  let press: Point | undefined, nativeDrag: Point | undefined, holding = false;
+  let press: Press | undefined, nativeDrag: Point | undefined, holding = false;
   let nap: Point | undefined, fastWake = false;
-  let raf = 0, previous = 0, lastMove = 0, lastPaint = 0;
+  let raf = 0, previous = 0, lastMove = 0, lastPointerMove = 0, lastPaint = 0;
   let heading = 0, angle = 0, speed = 0, running = false, clickable = false;
   let clip: Action = 'idle', elapsed = 0, transition = 0;
   let pose: PetPose | undefined, from: PetPose | undefined;
@@ -136,6 +139,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
   function command(action: Action) {
     if (!target || holding) return;
+    if (isPaw(action)) shake.reset();
     if (swats.press(clip, action)) return;
     wheel.reset();
     // Start from the visible pose, including a partially completed turn.
@@ -147,6 +151,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   }
 
   function advance(dt: number, now: number) {
+    if (press && !holding && press.moved && now - press.time >= dragDelay) hold(press, now);
     const still = (now-lastMove)/1000;
     const duration = actions[clip].duration;
     if (holding) {
@@ -251,6 +256,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   function hide() {
     press = undefined;
     holding = false;
+    lastPointerMove = 0;
     delete canvas.dataset.holding;
     if (!target) return;
     if (!beside) target.removeAttribute('data-cooper-cursor-active');
@@ -327,6 +333,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       running = false;
       shake.add({ x, y, time });
       lastMove = previous = now;
+      lastPointerMove = 0;
       show('idle', true);
       paint(now);
       canvas.hidden = false;
@@ -335,7 +342,15 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (nativeDrag) return hold(nativeDrag, now);
     if (!first && moved) {
       const point = { x, y, time };
-      if (press && (holding || distance(press, point) > 5)) return hold(press, now);
+      if (press) {
+        const dragTravel = distance(press, point);
+        if (dragTravel > 5) press.moved = true;
+        if (holding || (press.moved && (
+          !!press.target.closest('[data-dragging]') ||
+          now - press.time >= dragDelay ||
+          (!press.moving && dragTravel >= stationaryDragDistance)
+        ))) return hold(press, now);
+      }
       if (resting() && nap && distance(point, nap) < 5) return;
       // A one-pixel hover shift should not turn a swat. Accumulate slow
       // movement while the hit point follows the mouse on every event.
@@ -354,7 +369,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       const velocity = travel*1000/ms;
       speed = ms > 130 ? velocity : mix(speed, velocity, 1-Math.exp(-ms/46));
       running = speed > (running ? 420 : 640);
-      lastMove = now;
+      lastMove = lastPointerMove = now;
       const gesture = shake.add(point);
       if (gesture && clip !== 'spinFall') command(gesture);
       else if (resting() || clip === 'wake') {
@@ -367,10 +382,13 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   function pointer(event: PointerEvent) {
     if (event.pointerType !== 'mouse') return hide();
     if (event.type === 'pointermove' && !(event.buttons & 1)) release();
+    const moving = !!target && lastPointerMove > 0 && performance.now() - lastPointerMove < 130;
     track(event.target, event.clientX, event.clientY, event.timeStamp);
     if (!target || event.type !== 'pointerdown' || event.button > 2) return;
     options.audio?.unlock();
-    press = event.button === 0 && !event.ctrlKey ? { x, y } : undefined;
+    press = event.button === 0 && !event.ctrlKey
+      ? { x, y, time: performance.now(), moving, moved: false, target }
+      : undefined;
     command(pawFor(event));
   }
 
