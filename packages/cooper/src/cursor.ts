@@ -282,7 +282,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       const grip = rig.grip();
       const scale = size/cellSpan;
       const forward = Math.cos(rig.yaw);
-      const clearance = (beside ? pointerClearance : 0) + size*.28*Math.max(0, -forward)**4;
+      const clearance = (beside ? pointerClearance : 0) + size*(clip === 'run' ? .36 : .28)*Math.max(0, -forward)**4;
       const gap = -grip.x*scale - Math.sin(rig.yaw)*clearance;
       const lift = -(origin + grip.y)*scale - forward*clearance;
       const inset = Math.min(size*.35, innerHeight/2);

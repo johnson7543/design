@@ -337,15 +337,30 @@ try {
       await expectHeading(2, 0);
       // Follow a sustained drag for more than two strides, including a reversal.
       const steps = [];
+      let maxFrontReach = 0;
       for (let i=0; i<56; i++) {
         move(-2, 0);
         await frame();
-        if (mirrored.action === 'run' && Math.sin(mirrored.root.yaw) < -.999) steps.push(solve(mirrored));
+        if (mirrored.action === 'run' && Math.sin(mirrored.root.yaw) < -.999) {
+          const solved = solve(mirrored);
+          steps.push(solved);
+          for (const leg of [0, 2]) {
+            const side = leg === 0 ? 1 : -1;
+            const t = mirrored.legs[leg].target;
+            maxFrontReach = Math.max(maxFrontReach, Math.hypot(
+              t[0] - (mirrored.chest[0] + side*.403),
+              t[1] - (mirrored.chest[1] - .06),
+              t[2] - mirrored.chest[2],
+            ));
+          }
+        }
       }
       if (steps.length < 12 || steps.some(p => airborne(p.legs[0]) && airborne(p.legs[2])) ||
+          steps.some(p => airborne(p.legs[1]) && airborne(p.legs[3])) ||
+          maxFrontReach > 1.25 ||
           steps[0].legs.some((_, i) => spread(steps.map(p => p.legs[i].step)) < .2) ||
           spread(steps.map(p => p.grip().x)) > .02) {
-        throw Error('Dragging must cycle all four legs and keep one forepaw on the item in ' + mode);
+        throw Error('Dragging must alternate hind legs, keep front legs compact, and keep one forepaw on the item in ' + mode);
       }
       await expectHeading(-2, 0);
       if (solve(mirrored).legs.some(airborne)) throw Error('Paws kept running after the drag stopped');

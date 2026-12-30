@@ -76,7 +76,8 @@ export class DragStride {
   reset() { this.pending = 0; }
 
   move(distance: number) {
-    this.pending += strideDuration('run', distance);
+    const { stride, stance } = gaits.walk;
+    this.pending += actions.run.duration * distance * stance / (2 * stride);
   }
 
   advance(dt: number) {
@@ -136,7 +137,7 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const phase = tau*t, yaw = direction*PI/4;
   const ramp = (a: number, b: number) => smooth(t, a, b);
   const pulse = (a: number, b: number, c: number) => ramp(a, b) - ramp(b, c);
-  const run = action === 'run', moving = run || action === 'walk';
+  const run = action === 'run', gallop = run && !carrying, moving = run || action === 'walk';
   const paw = action.startsWith('paw'), both = action === 'pawBoth';
   const brace = paw ? pulse(0, .085, .19) : 0;
   // Gather the hind feet for the two-paw leap before opening the forelegs.
@@ -144,7 +145,7 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const raise = paw ? ramp(both ? .082 : .037, both ? .26 : .203) - downswing : 0;
   const strike = paw ? downswing - ramp(.54, .82) : 0;
   const recoil = paw ? pulse(.56, .78, 1) : 0;
-  const bound = run ? -cos(phase + .82) : 0;
+  const bound = gallop ? -cos(phase + .82) : 0;
   const breath = actions[action].loop ? sin(phase) : 0;
   let sit = Number(action === 'sit' || action === 'loading'), rest = Number(action === 'sleep');
   let stretch = 0, happy = 0, dizzy = 0, mouth = 0, blink = 0;
@@ -223,8 +224,14 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       nod = -.24 - .07*cos(phase);
       break;
     case 'run':
-      sway = .025*sin(phase);
-      nod = .24 + .068*cos(phase+.25);
+      if (carrying) {
+        bounce = .056*sin(2*phase + .6);
+        sway = .058*sin(phase);
+        nod = .08 - .032*sin(2*phase);
+      } else {
+        sway = .025*sin(phase);
+        nod = .24 + .068*cos(phase+.25);
+      }
       break;
     case 'walk':
       bounce = .054*sin(2*phase + .6);
@@ -245,27 +252,23 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const rear = raise*(both ? 1 : .35);
   const pitch = -.22 + nod + rest*.27 + stretch*.22 - rear*.14 + .94*tuck;
   // The hips rise before the shoulders. Lengthen the spine at takeoff.
-  const hips = run ? .14*cos(phase+.75) - .02 : bounce;
-  const shoulders = run ? .145*bound - .075 : bounce;
-  const extension = run ? .17*bound - .01 : 0;
+  const hips = gallop ? .14*cos(phase+.75) - .02 : bounce;
+  const shoulders = gallop ? .145*bound - .075 : bounce;
+  const extension = gallop ? .17*bound - .01 : 0;
   const pelvis: Vec = [sway, 1.21 + hips + .026*breath - .515*sit - .58*rest + .2*stretch,
     -.64 + .35*sit + .27*rest + .19*tuck + .095*rear - extension];
-  const chest: Vec = [-sway, 1.35 + shoulders + .035*breath + .04*sit - .73*rest - .65*stretch + .39*rear - .51*strike,
-    .65 - .52*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension];
+  const chest: Vec = [-sway, 1.35 + shoulders + .035*breath + .04*sit - .73*rest - .65*stretch + .39*rear - .51*strike - (carrying ? .12 : 0),
+    .65 - .52*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension + (carrying ? .1 : 0)];
   const head: Vec = [chest[0] - .16*nest, chest[1] + .78 + .026*breath - .61*rest - .31*stretch - .14*strike + .12*sit,
     chest[2] + .37 - .21*sit - .15*rear + .17*stretch - .17*tuck];
-  if (run) {
+  if (gallop) {
     // Rise into the long reach, then make a smaller rebound as the paws gather.
     head[1] = 2.095 + .158*cos(phase-1.97) + .098*cos(phase*2+1.72);
     head[2] += .097 + .03*bound;
-    if (carrying) {
-      chest[1] -= .22;
-      head[1] -= .35;
-    }
   } else if (moving) head[1] -= .55*shoulders;
   const ears = [1, -1].map(side => {
     const twitch = run ? 0 : (side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83))*(1-.72*nest);
-    const trail = run ? -.15 + .12*cos(phase+.08*side) : moving ? .065*sin(phase*2+side) : .14*twitch;
+    const trail = gallop ? -.15 + .12*cos(phase+.08*side) : moving ? .065*sin(phase*2+side) : .14*twitch;
     return { pitch: trail - .42*tuck - .19*strike, splay: .11 + .24*twitch + .17*rest + .24*mouth };
   });
   const pivot = 1.01, squash = 1 - .065*strike - .07*tuck;
@@ -274,7 +277,7 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     const reaching = front && (both || (side > 0 ? action === 'pawLeft' : action === 'pawRight'));
     const high = reaching ? raise : 0, hit = reaching ? strike : 0;
     const gripping = carrying && front;
-    let { reach, step, curl } = moving && !gripping ? strideAt(t, front, side, run) : { reach: 0, step: 0, curl: 0 };
+    let { reach, step, curl } = moving && !gripping ? strideAt(t, front, side, gallop) : { reach: 0, step: 0, curl: 0 };
     if (action === 'purr360' || action === 'spinFall') {
       // Pick up alternate paws as the body pivots. Once down, kick in pairs.
       const dance = action === 'purr360' ? happy : pulse(0,.17,.55);
@@ -284,21 +287,21 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       curl = step*.6;
     }
     let width: number;
-    if (run && !gripping) {
+    if (gallop) {
       // The forepaws pass inside the hind paws as all four fold under the belly.
       width = front ? .34 : .41;
       reach += front ? -.87 : .69;
     } else if (front) {
-      const extension = gripping ? 1 : stretch;
-      width = .444 + 1.14*high - .044*extension - .11*hit - .185*(sit+rest);
-      reach += -.78 + .39*sit + .22*rest - 1.29*extension - .22*high - 1.01*hit;
+      const reachOut = gripping ? .48 : 1.29*stretch;
+      width = .444 + 1.14*high - .044*(gripping ? .5 : stretch) - .11*hit - .185*(sit+rest);
+      reach += -.78 + .39*sit + .22*rest - reachOut - .22*high - 1.01*hit;
       step += high*(both ? 2.7 : 2.49);
       if (gripping) {
         // Retract and lift only the free paw. Both touch at each handoff.
         const lift = Math.max(0, side*sin(phase))**2;
-        reach += .68*lift;
-        step = .34*lift;
-        curl = .48*lift;
+        reach += .52*lift;
+        step = .3*lift;
+        curl = .54*lift;
       }
     } else {
       width = .368 + .17*sit + .049*rest + (both ? -.104 : .047)*rear;
@@ -310,14 +313,14 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     const target: Vec = [side*width*footScale, height + .2*tuck, -reach*(1 - .47*tuck)*footScale];
     return { target, curl: high + .65*tuck + curl };
   }));
-  const tailLift = run ? .56 + .185*sin(phase-.26) : .85 + .08*stretch - .21*rear - .91*fall - .17*mouth;
+  const tailLift = gallop ? .56 + .185*sin(phase-.26) : carrying ? .75 + .06*sin(2*phase) : .85 + .08*stretch - .21*rear - .91*fall - .17*mouth;
   return {
     action, t, breath, rest, sit, stretch, tuck,
     root: { yaw: yaw + turn, pitch: somersault, roll, pivot, squash,
       lift: -.12*tuck - .34*fall*sin(roll)**2 },
     pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest, roll: tilt - .25*nest },
     legs, ears, eyes: { closed, happy, dizzy }, mouth,
-    tail: { phase: phase - .38*rear, lift: tailLift, ...(run && { trail: 1 }),
+    tail: { phase: phase - .38*rear, lift: tailLift, ...(gallop ? { trail: 1 } : carrying ? { trail: .25 } : {}),
       curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck), nest, swish: 0 },
   };
 }

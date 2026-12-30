@@ -162,12 +162,12 @@ For primary-button drags and native drag-and-drop, show
 their swat instead of promoting small button-down travel into a drag; enter
 drag immediately for native drag-and-drop and active `[data-dragging]`
 targets past five pixels, immediately past 20 pixels from a stationary
-press, or after holding past five pixels for 180 ms. Advance the stride by distance relative to
-Cooper's size, with the same cadence limit as a free run. Drive the hind
-legs, hips and tail through the run cycle. Alternate short front steps so
-one paw always reaches the item. Use the planted paw to keep the grab point
-steady through turns. After 130 ms without movement, settle into **Stretch**
-with both paws extended. Keep the last heading through pauses and tiny
+press, or after holding past five pixels for 180 ms. Advance the stride by distance relative to Cooper's size, with the same cadence
+limit as a free run. Drive the hind legs, hips and tail through an alternating
+walk-trot stride (never bounding both hind legs together) while alternating
+compact, natural-length front steps so one paw always reaches the item. Use the
+planted paw to keep the grab point steady through turns. After 130 ms without
+movement, settle into **Stretch** with both paws extended. Keep the last heading through pauses and tiny
 pointer movements. Resume running as soon as the drag continues. In both
 cursor modes, adjust Cooper's position at viewport edges without changing
 the heading or grab point. Release on pointer up, drop or drag end.
