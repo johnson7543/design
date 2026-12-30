@@ -355,12 +355,12 @@ try {
           }
         }
       }
-      if (steps.length < 12 || steps.some(p => airborne(p.legs[0]) && airborne(p.legs[2])) ||
+      if (steps.length < 12 || steps.some(p => airborne(p.legs[0]) || airborne(p.legs[2])) ||
           steps.some(p => airborne(p.legs[1]) && airborne(p.legs[3])) ||
           maxFrontReach > 1.25 ||
-          steps[0].legs.some((_, i) => spread(steps.map(p => p.legs[i].step)) < .2) ||
+          [1, 3].some(i => spread(steps.map(p => p.legs[i].step)) < .2) ||
           spread(steps.map(p => p.grip().x)) > .02) {
-        throw Error('Dragging must alternate hind legs, keep front legs compact, and keep one forepaw on the item in ' + mode);
+        throw Error('Dragging must keep both front paws planted and compact while alternating hind legs in ' + mode);
       }
       await expectHeading(-2, 0);
       if (solve(mirrored).legs.some(airborne)) throw Error('Paws kept running after the drag stopped');

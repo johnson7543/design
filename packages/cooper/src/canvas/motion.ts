@@ -193,6 +193,7 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       stretch = ramp(0,.2) - ramp(.77,1);
       nod = .06*stretch*sin(phase*2);
       bounce = .045*stretch*cos(phase*2);
+      blink = pulse(.45,.5,.55);
       break;
     case 'purr360':
       turn = tau*ramp(.025, .954);
@@ -225,9 +226,9 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       break;
     case 'run':
       if (carrying) {
-        bounce = .056*sin(2*phase + .6);
-        sway = .058*sin(phase);
-        nod = .08 - .032*sin(2*phase);
+        bounce = .045*sin(2*phase + .6);
+        sway = .052*sin(phase);
+        nod = .14 - .03*sin(2*phase);
       } else {
         sway = .025*sin(phase);
         nod = .24 + .068*cos(phase+.25);
@@ -248,19 +249,19 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   }
 
   const nest = action === 'roll' || action === 'spinFall' ? 0 : rest;
-  const closed = Math.max(blink, smooth(nest, .45, .84), stretch**.7, happy);
+  const closed = Math.max(blink, smooth(nest, .45, .84), action === 'wake' ? stretch**.7 : 0, happy);
   const rear = raise*(both ? 1 : .35);
-  const pitch = -.22 + nod + rest*.27 + stretch*.22 - rear*.14 + .94*tuck;
+  const pitch = -.22 + nod + rest*.27 + stretch*.16 - rear*.14 + .94*tuck;
   // The hips rise before the shoulders. Lengthen the spine at takeoff.
-  const hips = gallop ? .14*cos(phase+.75) - .02 : bounce;
-  const shoulders = gallop ? .145*bound - .075 : bounce;
+  const hips = gallop ? .14*cos(phase+.75) - .02 : carrying ? .75*bounce : bounce;
+  const shoulders = gallop ? .145*bound - .075 : carrying ? .45*bounce : bounce;
   const extension = gallop ? .17*bound - .01 : 0;
-  const pelvis: Vec = [sway, 1.21 + hips + .026*breath - .515*sit - .58*rest + .2*stretch,
-    -.64 + .35*sit + .27*rest + .19*tuck + .095*rear - extension];
-  const chest: Vec = [-sway, 1.35 + shoulders + .035*breath + .04*sit - .73*rest - .65*stretch + .39*rear - .51*strike - (carrying ? .12 : 0),
-    .65 - .52*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension + (carrying ? .1 : 0)];
-  const head: Vec = [chest[0] - .16*nest, chest[1] + .78 + .026*breath - .61*rest - .31*stretch - .14*strike + .12*sit,
-    chest[2] + .37 - .21*sit - .15*rear + .17*stretch - .17*tuck];
+  const pelvis: Vec = [sway, 1.21 + hips + .026*breath - .515*sit - .58*rest + .14*stretch + (carrying ? .07 : 0),
+    -.64 + .35*sit + .27*rest + .19*tuck + .095*rear - extension - .12*stretch - (carrying ? .12 : 0)];
+  const chest: Vec = [carrying ? -.2*sway : -sway, 1.35 + shoulders + .035*breath + .04*sit - .73*rest - .56*stretch + .39*rear - .51*strike - (carrying ? .55 : 0),
+    .65 - .52*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension - .03*stretch - (carrying ? .03 : 0)];
+  const head: Vec = [chest[0] - .16*nest, chest[1] + .78 + .026*breath - .61*rest - .2*stretch - .14*strike + .12*sit - (carrying ? .2 : 0),
+    chest[2] + .37 - .21*sit - .15*rear + .05*stretch - .17*tuck + (carrying ? .05 : 0)];
   if (gallop) {
     // Rise into the long reach, then make a smaller rebound as the paws gather.
     head[1] = 2.095 + .158*cos(phase-1.97) + .098*cos(phase*2+1.72);
@@ -268,8 +269,8 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   } else if (moving) head[1] -= .55*shoulders;
   const ears = [1, -1].map(side => {
     const twitch = run ? 0 : (side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83))*(1-.72*nest);
-    const trail = gallop ? -.15 + .12*cos(phase+.08*side) : moving ? .065*sin(phase*2+side) : .14*twitch;
-    return { pitch: trail - .42*tuck - .19*strike, splay: .11 + .24*twitch + .17*rest + .24*mouth };
+    const trail = gallop ? -.15 + .12*cos(phase+.08*side) : carrying ? .12 + .04*sin(phase*2+side) : moving ? .065*sin(phase*2+side) : .14*twitch;
+    return { pitch: trail - .42*tuck - .19*strike, splay: .11 + .24*twitch + .17*rest + .24*mouth + (carrying ? .07 : 0) };
   });
   const pivot = 1.01, squash = 1 - .065*strike - .07*tuck;
   const footScale = Math.sqrt(squash);
@@ -292,20 +293,14 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       width = front ? .34 : .41;
       reach += front ? -.87 : .69;
     } else if (front) {
-      const reachOut = gripping ? .48 : 1.29*stretch;
-      width = .444 + 1.14*high - .044*(gripping ? .5 : stretch) - .11*hit - .185*(sit+rest);
+      // Keep both front paws planted steadily on the item when dragging, at natural arm length.
+      const reachOut = gripping ? .82 : .86*stretch;
+      width = .444 + 1.14*high - .084*(gripping ? 1 : stretch) - .11*hit - .185*(sit+rest);
       reach += -.78 + .39*sit + .22*rest - reachOut - .22*high - 1.01*hit;
       step += high*(both ? 2.7 : 2.49);
-      if (gripping) {
-        // Retract and lift only the free paw. Both touch at each handoff.
-        const lift = Math.max(0, side*sin(phase))**2;
-        reach += .52*lift;
-        step = .3*lift;
-        curl = .54*lift;
-      }
     } else {
       width = .368 + .17*sit + .049*rest + (both ? -.104 : .047)*rear;
-      reach += .695 - .61*sit - .36*rest - .28*rear;
+      reach += .695 - .61*sit - .36*rest - .28*rear + .12*stretch + (carrying ? .12 : 0);
       if (both) step += .18*rear;
     }
     // Compensate for torso squash at the IK target so the supporting foot stays planted.
@@ -313,14 +308,14 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     const target: Vec = [side*width*footScale, height + .2*tuck, -reach*(1 - .47*tuck)*footScale];
     return { target, curl: high + .65*tuck + curl };
   }));
-  const tailLift = gallop ? .56 + .185*sin(phase-.26) : carrying ? .75 + .06*sin(2*phase) : .85 + .08*stretch - .21*rear - .91*fall - .17*mouth;
+  const tailLift = gallop ? .56 + .185*sin(phase-.26) : carrying ? .92 + .05*sin(2*phase) : .85 + .08*stretch - .21*rear - .91*fall - .17*mouth;
   return {
     action, t, breath, rest, sit, stretch, tuck,
     root: { yaw: yaw + turn, pitch: somersault, roll, pivot, squash,
       lift: -.12*tuck - .34*fall*sin(roll)**2 },
-    pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest, roll: tilt - .25*nest },
+    pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest, roll: tilt - .25*nest + (carrying ? .04*sin(phase) : 0) },
     legs, ears, eyes: { closed, happy, dizzy }, mouth,
-    tail: { phase: phase - .38*rear, lift: tailLift, ...(gallop ? { trail: 1 } : carrying ? { trail: .25 } : {}),
+    tail: { phase: phase - .38*rear, lift: tailLift, ...(gallop && { trail: 1 }),
       curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck), nest, swish: 0 },
   };
 }
