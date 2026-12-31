@@ -106,6 +106,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let dragTrail: Point = { x: 0, y: 0 };
   let nap: Point | undefined, fastWake = false;
   let lastHidden: (Point & { time: number }) | undefined;
+  let outside = false;
   let raf = 0, previous = 0, lastMove = 0, lastPointerMove = 0, lastPaint = 0;
   let angle = 0, stopTime = 0, runCharge = 0, clickable = false;
   let clip: Action = 'idle', elapsed = 0;
@@ -280,10 +281,11 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
   function paint(now: number) {
     if (document.hidden) return hide();
-    if (!target?.isConnected) {
+    if (!outside && !target?.isConnected) {
       retarget();
       if (!target?.isConnected) return hide();
     }
+    if (!target) return hide();
     raf = requestAnimationFrame(paint);
     const dt = clamp((now-previous)/1000, 0, .05);
     previous = now;
@@ -378,13 +380,27 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     ctx.clearRect(-extent, -extent, extent*2, extent*2);
     drawPose(ctx, rig, { x: offsetX, y: offsetY, size, shadow: true, coat: options.coat, bones: options.bones });
     options.onPose?.(pose);
-    if (beside || yarnBall) return;
+    if (beside || yarnBall || outside) return;
     // Center the small, high-contrast point on the browser's exact hit coordinates.
     drawCursorPoint(ctx, clickable);
   }
 
+  function leave() {
+    nativeDrag = undefined;
+    if (holding) release();
+    press = undefined;
+    shake.reset();
+    wheel.reset();
+    physics.clearHistory();
+    if (!target) return;
+    if (!beside) target.removeAttribute('data-cooper-cursor-active');
+    outside = true;
+    lastPaint = 0;
+  }
+
   function hide(preserveTrail = false) {
     if (preserveTrail !== true) lastHidden = undefined;
+    outside = false;
     press = undefined;
     holding = false;
     lastPointerMove = 0;
@@ -470,7 +486,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       return;
     }
     const first = !target;
-    if (target !== node) {
+    const returning = outside;
+    outside = false;
+    if (target !== node || returning) {
       if (!beside) target?.removeAttribute('data-cooper-cursor-active');
       const cursor = getComputedStyle(node).cursor;
       if (!['auto', 'default', 'pointer'].includes(cursor)) {
@@ -481,12 +499,30 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       clickable = cursor === 'pointer' || !!node.closest('a[href], button, [role="button"]');
       target = node;
       if (!beside) target.setAttribute('data-cooper-cursor-active', '');
+      if (returning) lastPaint = 0;
     }
     const moved = clientX !== x || clientY !== y;
     const prevX = x, prevY = y;
     x = clientX;
     y = clientY;
     canvas.style.transform = `translate3d(${x-extent}px, ${y-extent}px, 0)`;
+    if (returning && !first && !nativeDrag) {
+      const jump = Math.hypot(x - prevX, y - prevY);
+      physics.clearHistory(x, y, now);
+      if (jump > extent) {
+        const approach = Math.atan2(x - prevX, y - prevY);
+        angle = approach;
+        physics.snap(approach);
+        steerX = x;
+        steerY = y;
+        const { tx, tz, leash } = chaseTarget();
+        physics.anchor(tx, tz, leash + .9);
+        shake.add({ x, y, time });
+        lastMove = lastPointerMove = now;
+        if (resting()) { fastWake = true; command('wake'); }
+        else if (clip === 'sit' || clip === 'loading') show('idle');
+      }
+    }
     if (first) {
       const resume = lastHidden && now - lastHidden.time < 240 ? lastHidden : undefined;
       lastHidden = undefined;
@@ -571,7 +607,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   }
 
   function retarget() {
-    if (target) track(document.elementFromPoint(x, y), x, y);
+    if (target && !outside) track(document.elementFromPoint(x, y), x, y);
   }
 
   resize();
@@ -579,15 +615,15 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   window.addEventListener('pointerdown', pointer, passive);
   window.addEventListener('pointerup', release, passive);
   // Layout changes can fire pointerover at an old mouse position after touch or Tab.
-  // Only a mouse move or press should bring a hidden cursor back.
-  window.addEventListener('pointerover', event => { if (target) pointer(event); }, passive);
+  // Only a mouse move or press should bring a hidden or departed cursor back.
+  window.addEventListener('pointerover', event => { if (target && !outside) pointer(event); }, passive);
   window.addEventListener('pointerout', event => {
     if (event.relatedTarget) return;
     if (event.clientX > 0 && event.clientY > 0 && event.clientX < innerWidth && event.clientY < innerHeight) {
       const under = document.elementFromPoint(event.clientX, event.clientY);
       if (under) return track(under, event.clientX, event.clientY, event.timeStamp);
     }
-    hide();
+    leave();
   }, passive);
   window.addEventListener('wheel', event => {
     if (event.ctrlKey || !target || holding) return;
@@ -597,7 +633,16 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     elapsed = wheel.push(amount, elapsed, actions.roll.duration);
   }, passive);
   window.addEventListener('scroll', retarget, passive);
-  window.addEventListener('resize', retarget, passive);
+  window.addEventListener('resize', () => {
+    if (outside) {
+      x = clamp(x, 0, innerWidth);
+      y = clamp(y, 0, innerHeight);
+      steerX = x;
+      steerY = y;
+      canvas.style.transform = `translate3d(${x-extent}px, ${y-extent}px, 0)`;
+    }
+    retarget();
+  }, passive);
   window.addEventListener('pointercancel', () => hide(), passive);
   // Native drag and drop cancels the pointer stream. Observe its replacement
   // events without capturing the pointer or changing which drops are allowed.
@@ -608,7 +653,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   }, passive);
   window.addEventListener('dragend', release, passive);
   window.addEventListener('drop', release, passive);
-  window.addEventListener('blur', () => { nativeDrag = undefined; hide(); }, { signal: events.signal });
+  window.addEventListener('blur', leave, { signal: events.signal });
   window.addEventListener('keydown', key, { passive: true, signal: events.signal });
   document.addEventListener('visibilitychange', () => hide(), passive);
   document.addEventListener('pointerlockchange', () => hide(), passive);
@@ -621,7 +666,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       options = { ...options, ...settings };
       const changed = beside !== (options.mode === 'beside');
       beside = options.mode === 'beside';
-      if (changed) target?.toggleAttribute('data-cooper-cursor-active', !beside);
+      if (changed) target?.toggleAttribute('data-cooper-cursor-active', !beside && !outside);
       resize();
       if (changed && target && !holding) {
         const { tx, tz, leash } = chaseTarget();

@@ -457,6 +457,33 @@ try {
     cursor.command('lieDown');
     for (let i=0; i<8 && mirrored.action !== 'lieDown'; i++) await frame();
     if (mirrored.action !== 'lieDown' || mirrored.t < .39) throw Error('A seated cat should lie down without standing first');
+    // Leaving the browser window or blurring should keep Cooper right in place (without the gold point)
+    // instead of hiding him or making him jump back to the preview position.
+    cursor.configure({ mode: 'replace' });
+    document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: 636, clientY: 476 }));
+    cursor.command('idle');
+    await frame();
+    const beforeExit = overlay.getBoundingClientRect();
+    document.body.dispatchEvent(new PointerEvent('pointerout', { pointerType: 'mouse', clientX: 640, clientY: 476 }));
+    await frame();
+    const afterExit = overlay.getBoundingClientRect();
+    if (overlay.hidden || mirrored === null || centerAlpha() || document.querySelector('[data-cooper-cursor-active]') ||
+        Math.abs(afterExit.x - beforeExit.x) > 1 || Math.abs(afterExit.y - beforeExit.y) > 1) {
+      throw Error('Cooper hid or jumped back when the pointer left the browser: ' + JSON.stringify({
+        hidden: overlay.hidden, mirrored: !!mirrored, alpha: centerAlpha(),
+        active: !!document.querySelector('[data-cooper-cursor-active]'), beforeExit, afterExit,
+      }));
+    }
+    window.dispatchEvent(new Event('blur'));
+    await frame();
+    if (overlay.hidden || mirrored === null || centerAlpha()) {
+      throw Error('Cooper hid or jumped back on window blur');
+    }
+    document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: 636, clientY: 476 }));
+    await frame();
+    if (overlay.hidden || !centerAlpha() || !document.querySelector('[data-cooper-cursor-active]')) {
+      throw Error('Cooper did not restore the cursor point on re-entry');
+    }
     document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
     document.body.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', clientX: 636, clientY: 476 }));
     if (!overlay.hidden || mirrored !== null || document.querySelector('[data-cooper-cursor-active]')) throw Error('Touch kept a mouse cursor');

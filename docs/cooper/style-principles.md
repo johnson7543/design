@@ -196,7 +196,9 @@ or Ctrl-click so the right paw can swat uninterrupted. Keep the menu
 available in Export for copying code.
 Keep touch, pen, forced colors and reduced motion on the system pointer.
 An explicit `data-cooper-cursor="native"` also preserves the host pointer.
-Hide the overlay on Tab, blur and document exit. Disable it
+Keep Cooper in place (without the gold point) when the pointer leaves the
+browser or the window blurs so he stays and rests where you left him instead of
+jumping back. Hide the overlay on Tab and hidden document. Disable it
 during Export. Clean up cursor styling, animation and listeners on unmount.
 
 In Playground, play the selected action with the chosen direction. Walk
