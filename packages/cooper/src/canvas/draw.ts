@@ -20,15 +20,15 @@ function meow(ctx: Pen, p: Pose) {
   const scale = amount*(1+.042*sin(p.t*tau*2.6));
   ctx.scale(scale, scale);
   ctx.rotate(-.063);
-  for (const [y, r] of [[.962, .107], [.725, .172], [0, 1.45]]) {
-    const balloon = ellipse(0, y, r, r*(y ? .78 : .37));
-    mark(ctx, balloon, ink, y ? .053 : .071);
+  for (const [y, r] of [[.962, .112], [.725, .182], [0, 1.5]]) {
+    const balloon = ellipse(0, y, r, r*(y ? .78 : .39));
+    mark(ctx, balloon, ink, y ? .062 : .088);
     fill(ctx, balloon, paper);
   }
   // Hand-letter the balloon so embedded apps do not have to load a font.
   const letters = new Path2D('M-1.08 .178 L-1.055 -.162 L-.887 .062 L-.752 -.184 L-.706 .164 M-.355 -.166 L-.566 -.169 L-.567 .172 L-.34 .172 M-.552 -.013 L-.398 -.017 M.129 -.003 C.12 -.251 -.222 -.233 -.221 -.01 C-.223 .238 .131 .244 .129 -.003 M.269 -.169 L.349 .182 L.524 -.106 L.635 .183 L.789 -.147 M1.008 -.156 L.954 .042');
-  stroke(ctx, letters, ink, .085);
-  fill(ctx, ellipse(.923, .166, .053), ink);
+  stroke(ctx, letters, ink, .102);
+  fill(ctx, ellipse(.923, .166, .062), ink);
   ctx.restore();
 }
 

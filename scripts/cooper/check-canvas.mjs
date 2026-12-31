@@ -355,15 +355,17 @@ try {
           }
         }
       }
-      if (steps.length < 12 || steps.some(p => airborne(p.legs[0]) || airborne(p.legs[2])) ||
+      if (steps.length < 12 || steps.some(p => p.legs[0].step < .5 || p.legs[2].step < .5) ||
+          [0, 2].some(i => spread(steps.map(p => p.legs[i].step)) > .02) ||
           steps.some(p => airborne(p.legs[1]) && airborne(p.legs[3])) ||
           maxFrontReach > 1.25 ||
           [1, 3].some(i => spread(steps.map(p => p.legs[i].step)) < .2) ||
           spread(steps.map(p => p.grip().x)) > .02) {
-        throw Error('Dragging must keep both front paws planted and compact while alternating hind legs in ' + mode);
+        throw Error('Dragging must keep both front paws raised, steady and compact while alternating hind legs in ' + mode);
       }
       await expectHeading(-2, 0);
-      if (solve(mirrored).legs.some(airborne)) throw Error('Paws kept running after the drag stopped');
+      const stopped = solve(mirrored);
+      if ([1, 3].some(i => airborne(stopped.legs[i]))) throw Error('Hind paws kept running after the drag stopped');
       observe(new PointerEvent('pointerup', { ...mouse, clientX, clientY }), 'idle');
       await frame();
       if (hits.length) throw Error('A queued swat survived dragging in ' + mode);
@@ -411,6 +413,34 @@ try {
       }
       await waitForClip(overlay, 'idle');
     }
+    // Verify smooth 180-degree U-turn without heading oscillation.
+    cursor.configure({ mode: 'replace' });
+    let ux = 180, uy = 240;
+    document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: ux, clientY: uy }));
+    await waitForClip(overlay, 'idle');
+    await new Promise(resolve => setTimeout(resolve, 520));
+    for (let i = 0; i < 18; i++) {
+      ux += 10;
+      document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: ux, clientY: uy }));
+      await frame();
+    }
+    if (Math.sin(mirrored.root.yaw) < .92) throw Error('Cursor did not face right before U-turn');
+    let prevYaw = mirrored.root.yaw, prevSign = 0, reversals = 0;
+    for (let i = 0; i < 28; i++) {
+      ux -= 10;
+      document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: ux, clientY: uy }));
+      await frame();
+      const dyaw = Math.atan2(Math.sin(mirrored.root.yaw - prevYaw), Math.cos(mirrored.root.yaw - prevYaw));
+      if (Math.abs(dyaw) > .03) {
+        if (prevSign && Math.sign(dyaw) !== prevSign) reversals++;
+        prevSign = Math.sign(dyaw);
+      }
+      prevYaw = mirrored.root.yaw;
+    }
+    if (Math.sin(mirrored.root.yaw) > -.92 || reversals > 0) {
+      throw Error(`U-turn failed or oscillated: sin=${Math.sin(mirrored.root.yaw).toFixed(2)}, reversals=${reversals}`);
+    }
+    await waitForClip(overlay, 'idle');
     observe(new PointerEvent('pointerdown', { ...mouse, ctrlKey: true }), 'pawRight');
     // Starting a native drag cancels pointer events. The browser must retain ownership of the drop.
     observe(new DragEvent('dragstart', mouse), 'pawRight');

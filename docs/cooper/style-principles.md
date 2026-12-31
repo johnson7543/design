@@ -130,16 +130,24 @@ from the angle on screen.
 
 In the cursor, accumulate two pixels of travel before steering so a small
 hover shift cannot redirect a click. Move the click point on every event.
+Follow the pointer in 2D cursor space with Cat Controller-style substepped
+(`<= 6 ms`) elastic-leash pursuit, a 50 ms sliding pointer-velocity window,
+velocity lead-ahead aiming for corners, and reverse-arc U-turn steering.
 Steer heading with a critically damped second-order spring and 180° flip
-hysteresis so Cooper turns smoothly along the shortest arc without
-oscillating on reversals. Layer subtle secondary inertia on active poses
-(acceleration lean, turn banking, spring tail swish and look-ahead). Smooth
-the pointer speed and keep the stride in phase when switching between walking
-and running, blending pose transitions with C2 quintic Hermite inertialization
-(with 1.6× slower tail decay). Quicken walking up to 3.5 strides per second
-and running up to 4.6 strides per second as the pointer travels more body
-lengths per second. Keep the Playground run at 0.44 seconds per stride at 1×.
-Left, right and middle clicks swat with the corresponding paws.
+hysteresis so Cooper turns smoothly along a consistent arc without
+oscillating on reversals or staircase mouse jitter, and keep full display
+frame rate whenever Cooper is moving, turning, blending or settling. Layer
+subtle secondary inertia from Cooper's simulated body velocity (acceleration
+lean, turn banking, spring tail swish and look-ahead). Drive walk/run/idle
+hysteresis (with stop debounce and run-up delay) and stride phase from
+Cooper's actual ground and turning speed, keeping the stride in phase when
+switching between walking and running and blending pose transitions with C2
+quintic Hermite inertialization (with 1.6× slower tail decay). Quicken
+walking up to 3.5 strides per second and running up to 4.6 strides per second
+as Cooper covers more body lengths per second. Keep the Playground run at
+0.44 seconds per stride at 1×. Clamp Cooper smoothly at all four viewport
+edges without snapping. Left, right and middle clicks swat with the
+corresponding paws.
 
 On the cursor and interactive canvas, layer paw swats over `idle`, `walk` and
 `run` so Cooper keeps striding and turning along the shortest arc when you
@@ -164,10 +172,11 @@ drag immediately for native drag-and-drop and active `[data-dragging]`
 targets past five pixels, immediately past 20 pixels from a stationary
 press, or after holding past five pixels for 180 ms. Advance the stride by distance relative to Cooper's size, with the same cadence
 limit as a free run. Drive the hind legs, hips and tail through an alternating
-walk stride (never bounding both hind legs together) while keeping both compact,
-natural-length front paws planted steadily on the item in a low push posture so
-the grab point stays steady through turns. After 130 ms without movement, settle
-seamlessly into **Stretch** with both paws planted and open eyes. Keep the last heading through pauses and tiny
+walk stride (never bounding both hind legs together) while holding both compact,
+natural-length front paws raised steadily against the item (resting on the
+upper-back rim of dragged yarn balls) with an upright tail and open eyes so the
+grab point stays steady through turns. After 130 ms without movement, settle
+into **Stretch** in that same raised hold with the hind paws planted. Keep the last heading through pauses and tiny
 pointer movements. Resume running as soon as the drag continues. In both
 cursor modes, adjust Cooper's position at viewport edges without changing
 the heading or grab point. Release on pointer up, drop or drag end.

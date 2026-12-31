@@ -123,10 +123,10 @@ export function samplePose(action: Action, direction: number, time: number) {
   return buildPose(action, direction, time, false);
 }
 
-// Keep one paw on the item through each running step. Settle onto both at rest.
+// Keep both front paws raised steadily onto the item while the hind legs walk,
+// and hold the same raised push while breathing when paused.
 export function sampleDragPose(direction: number, time: number, moving: boolean) {
-  return moving ? buildPose('run', direction, time, true)
-    : samplePose('stretch', direction, heldStretchTime(time));
+  return buildPose(moving ? 'run' : 'stretch', direction, moving ? time : heldStretchTime(time), true);
 }
 
 // Build an articulated pose in local coordinates (+X left, +Y up, +Z forward).
@@ -191,8 +191,8 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       break;
     case 'stretch':
       stretch = ramp(0,.2) - ramp(.77,1);
-      nod = .06*stretch*sin(phase*2);
-      bounce = .045*stretch*cos(phase*2);
+      nod = carrying ? .04*sin(phase*2) : .06*stretch*sin(phase*2);
+      bounce = carrying ? .024*sin(phase) : .045*stretch*cos(phase*2);
       blink = pulse(.45,.5,.55);
       break;
     case 'purr360':
@@ -226,9 +226,9 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       break;
     case 'run':
       if (carrying) {
-        bounce = .045*sin(2*phase + .6);
-        sway = .052*sin(phase);
-        nod = .14 - .03*sin(2*phase);
+        bounce = .042*sin(2*phase + .6);
+        sway = .048*sin(phase);
+        nod = .08 - .028*sin(2*phase);
       } else {
         sway = .025*sin(phase);
         nod = .24 + .068*cos(phase+.25);
@@ -251,26 +251,30 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const nest = action === 'roll' || action === 'spinFall' ? 0 : rest;
   const closed = Math.max(blink, smooth(nest, .45, .84), action === 'wake' ? stretch**.7 : 0, happy);
   const rear = raise*(both ? 1 : .35);
-  const pitch = -.22 + nod + rest*.27 + stretch*.16 - rear*.14 + .94*tuck;
+  const groundStretch = carrying ? 0 : stretch;
+  const pitch = -.22 + nod + rest*.27 + groundStretch*.16 + (carrying ? .08 : 0) - rear*.14 + .94*tuck;
   // The hips rise before the shoulders. Lengthen the spine at takeoff.
   const hips = gallop ? .14*cos(phase+.75) - .02 : carrying ? .75*bounce : bounce;
   const shoulders = gallop ? .145*bound - .075 : carrying ? .45*bounce : bounce;
   const extension = gallop ? .17*bound - .01 : 0;
-  const pelvis: Vec = [sway, 1.21 + hips + .026*breath - .515*sit - .58*rest + .14*stretch + (carrying ? .07 : 0),
-    -.64 + .35*sit + .27*rest + .19*tuck + .095*rear - extension - .12*stretch - (carrying ? .12 : 0)];
-  const chest: Vec = [carrying ? -.2*sway : -sway, 1.35 + shoulders + .035*breath + .04*sit - .73*rest - .56*stretch + .39*rear - .51*strike - (carrying ? .55 : 0),
-    .65 - .52*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension - .03*stretch - (carrying ? .03 : 0)];
-  const head: Vec = [chest[0] - .16*nest, chest[1] + .78 + .026*breath - .61*rest - .2*stretch - .14*strike + .12*sit - (carrying ? .2 : 0),
-    chest[2] + .37 - .21*sit - .15*rear + .05*stretch - .17*tuck + (carrying ? .05 : 0)];
+  const pelvis: Vec = [sway, 1.16 + hips + .026*breath - .45*sit - .49*rest + .18*groundStretch + (carrying ? .08 : 0),
+    -.65 + .37*sit + .27*rest + .19*tuck + .095*rear - extension - .12*groundStretch - (carrying ? .17 : 0)];
+  const chest: Vec = [carrying ? -.2*sway : -sway, 1.27 + shoulders + .035*breath + .21*sit - .62*rest - .51*groundStretch + .39*rear - .51*strike - (carrying ? .37 : 0),
+    .62 - .46*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension - .02*groundStretch - (carrying ? .08 : 0)];
+  const head: Vec = [carrying ? -.15*sway : chest[0] - .16*nest,
+    carrying ? 2.01 + .25*bounce + .026*breath : chest[1] + .77 + .026*breath - .59*rest - .22*groundStretch - .14*strike + .23*sit,
+    carrying ? .74 : chest[2] + .33 - .14*sit - .15*rear + .06*groundStretch - .17*tuck];
   if (gallop) {
     // Rise into the long reach, then make a smaller rebound as the paws gather.
-    head[1] = 2.095 + .158*cos(phase-1.97) + .098*cos(phase*2+1.72);
+    head[1] = 2.03 + .158*cos(phase-1.97) + .098*cos(phase*2+1.72);
     head[2] += .097 + .03*bound;
-  } else if (moving) head[1] -= .55*shoulders;
+  } else if (moving && !carrying) head[1] -= .55*shoulders;
   const ears = [1, -1].map(side => {
-    const twitch = run ? 0 : (side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83))*(1-.72*nest);
-    const trail = gallop ? -.15 + .12*cos(phase+.08*side) : carrying ? .12 + .04*sin(phase*2+side) : moving ? .065*sin(phase*2+side) : .14*twitch;
-    return { pitch: trail - .42*tuck - .19*strike, splay: .11 + .24*twitch + .17*rest + .24*mouth + (carrying ? .07 : 0) };
+    const twitch = run || carrying ? 0 : (side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83))*(1-.72*nest);
+    const trail = gallop ? -.15 + .12*cos(phase+.08*side)
+      : carrying ? .05 + (moving ? .04*sin(phase*2+side) : 0)
+      : moving ? .065*sin(phase*2+side) : .14*twitch;
+    return { pitch: trail - .42*tuck - .19*strike, splay: .10 + .24*twitch + .17*rest + .24*mouth + (carrying ? .01 : 0) };
   });
   const pivot = 1.01, squash = 1 - .065*strike - .07*tuck;
   const footScale = Math.sqrt(squash);
@@ -293,14 +297,15 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       width = front ? .34 : .41;
       reach += front ? -.87 : .69;
     } else if (front) {
-      // Keep both front paws planted steadily on the item when dragging, at natural arm length.
-      const reachOut = gripping ? .82 : .86*stretch;
-      width = .444 + 1.14*high - .084*(gripping ? 1 : stretch) - .11*hit - .185*(sit+rest);
-      reach += -.78 + .39*sit + .22*rest - reachOut - .22*high - 1.01*hit;
-      step += high*(both ? 2.7 : 2.49);
+      // When dragging, raise both front paws steadily onto the upper edge of the item.
+      const reachOut = gripping ? .74 : .84*groundStretch;
+      width = gripping ? .29 : .435 + 1.14*high - .084*groundStretch - .11*hit - .155*(sit+rest);
+      reach += -.76 + .20*sit + .22*rest - reachOut - .22*high - 1.01*hit;
+      step += gripping ? .975 : high*(both ? 2.7 : 2.49);
+      if (gripping) curl = .08;
     } else {
-      width = .368 + .17*sit + .049*rest + (both ? -.104 : .047)*rear;
-      reach += .695 - .61*sit - .36*rest - .28*rear + .12*stretch + (carrying ? .12 : 0);
+      width = .38 + .20*sit + .049*rest + (both ? -.104 : .047)*rear;
+      reach += .70 - .62*sit - .36*rest - .28*rear + .14*groundStretch + (carrying ? .16 : 0);
       if (both) step += .18*rear;
     }
     // Compensate for torso squash at the IK target so the supporting foot stays planted.
@@ -308,15 +313,18 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     const target: Vec = [side*width*footScale, height + .2*tuck, -reach*(1 - .47*tuck)*footScale];
     return { target, curl: high + .65*tuck + curl };
   }));
-  const tailLift = gallop ? .56 + .185*sin(phase-.26) : carrying ? .92 + .05*sin(2*phase) : .85 + .08*stretch - .21*rear - .91*fall - .17*mouth;
+  const tailLift = gallop ? .56 + .185*sin(phase-.26)
+    : carrying ? 1.34 + (moving ? .04*sin(2*phase) : .03*sin(phase))
+    : .92 + .26*groundStretch - .21*rear - .91*fall - .17*mouth;
   return {
     action, t, breath, rest, sit, stretch, tuck,
     root: { yaw: yaw + turn, pitch: somersault, roll, pivot, squash,
       lift: -.12*tuck - .34*fall*sin(roll)**2 },
-    pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest, roll: tilt - .25*nest + (carrying ? .04*sin(phase) : 0) },
+    pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest,
+      roll: tilt - .25*nest + (carrying ? (moving ? .035 : .02)*sin(phase) : 0) },
     legs, ears, eyes: { closed, happy, dizzy }, mouth,
-    tail: { phase: phase - .38*rear, lift: tailLift, ...(gallop && { trail: 1 }),
-      curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck), nest, swish: 0 },
+    tail: { phase: phase - .38*rear, lift: tailLift, ...(gallop ? { trail: 1 } : carrying ? { trail: .4 } : groundStretch > .05 ? { trail: .3*groundStretch } : {}),
+      curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck + .35*fall), nest, swish: 0 },
   };
 }
 
@@ -480,6 +488,10 @@ export class PoseInertializer {
   private prevDt = 1 / 60;
   private active: { dur: number; t: number; fresh: boolean } | null = null;
 
+  get isActive() {
+    return this.active !== null;
+  }
+
   reset() {
     this.primed = false;
     this.active = null;
@@ -531,14 +543,28 @@ export class PoseInertializer {
 }
 
 /**
- * Critically damped spring turning (with 180-degree flip hysteresis) and
- * 4-substep secondary motion (acceleration lean, banking, tail swish, look-ahead),
- * ported from CatController (RA + oV).
+ * CatController-faithful 2D pursuit, critically damped spring turning (with
+ * 180-degree flip hysteresis and reverse U-turn arc steering), 50 ms sliding
+ * pointer velocity, and 4-substep secondary inertia (RA + b + oq + oV).
  */
 export class MotionPhysics {
   yaw = 0;
   yawVel = 0;
+  targetYaw = 0;
+  posX = 0;
+  posZ = 0;
+  bodyVx = 0;
+  bodyVz = 0;
+  bodySpeed = 0;
+  private prevTx = 0;
+  private prevTz = 0;
+  private positioned = false;
   private flipLock = 0;
+  private backPressure = 0;
+  private backSteer = false;
+  private turnSide = 0;
+  private dashing = false;
+  private hist: Array<{ x: number; y: number; t: number }> = [];
   private vx = 0; private vz = 0;
   private tx = 0; private tz = 0;
   private ax = 0; private az = 0;
@@ -547,21 +573,90 @@ export class MotionPhysics {
   private weight = 1;
 
   reset(yaw = this.yaw) {
-    this.yaw = wrapAngle(yaw);
+    this.yaw = this.targetYaw = wrapAngle(yaw);
     this.yawVel = 0;
     this.flipLock = 0;
+    this.positioned = false;
+    this.bodyVx = this.bodyVz = this.bodySpeed = 0;
+    this.backPressure = 0;
+    this.backSteer = false;
+    this.turnSide = 0;
+    this.dashing = false;
+    this.hist.length = 0;
     this.vx = this.vz = this.tx = this.tz = this.ax = this.az = 0;
     this.tailX = this.tailV = this.lookYaw = 0;
     this.weight = 1;
   }
 
   snap(yaw: number) {
-    this.yaw = wrapAngle(yaw);
+    this.yaw = this.targetYaw = wrapAngle(yaw);
     this.yawVel = 0;
     this.flipLock = 0;
+    this.backPressure = 0;
+    this.backSteer = false;
+    this.turnSide = 0;
+    this.dashing = false;
+  }
+
+  /** Place Cooper immediately at rest behind target (in rig units) without flying in. */
+  anchor(targetX: number, targetZ: number, leash: number) {
+    this.posX = targetX - leash * sin(this.yaw);
+    this.posZ = targetZ - leash * cos(this.yaw);
+    this.prevTx = targetX;
+    this.prevTz = targetZ;
+    this.positioned = true;
+    this.bodyVx = this.bodyVz = this.bodySpeed = 0;
+  }
+
+  /** Reset pointer velocity history to the current cursor location. */
+  clearHistory(x?: number, y?: number, now?: number) {
+    this.hist.length = 0;
+    if (x !== undefined && y !== undefined && now !== undefined) {
+      this.hist.push({ x, y, t: now });
+    }
+  }
+
+  /** Sync world position from an externally placed pose (e.g., exiting drag). */
+  syncPosition(posX: number, posZ: number, targetX: number, targetZ: number) {
+    this.posX = posX;
+    this.posZ = posZ;
+    this.prevTx = targetX;
+    this.prevTz = targetZ;
+    this.positioned = true;
+  }
+
+  /** Record a CSS-pixel pointer sample for CatController's 50 ms velocity window. */
+  recordPointer(x: number, y: number, now: number, prevX?: number, prevY?: number) {
+    const h = this.hist;
+    const last = h[h.length - 1];
+    if (prevX !== undefined && prevY !== undefined && (!last || now - last.t > 55)) {
+      h.push({ x: prevX, y: prevY, t: now - 16 });
+    }
+    const t = last && now < last.t ? last.t : now;
+    h.push({ x, y, t });
+    if (h.length > 160) h.splice(0, 80);
+  }
+
+  /** 50 ms sliding-window pointer velocity in CSS px/s (exact CatController b()). */
+  pointerVelocity(now: number) {
+    const h = this.hist;
+    if (h.length < 2) return { vx: 0, vy: 0 };
+    const latest = h[h.length - 1];
+    if (now - latest.t > 120) return { vx: 0, vy: 0 };
+    const cutoff = Math.max(now, latest.t) - 50;
+    let i = h.length - 1;
+    while (i > 0 && h[i].t > cutoff) i--;
+    let ref = h[i];
+    if (ref.t < cutoff && i + 1 < h.length) {
+      const next = h[i + 1];
+      const f = clamp((cutoff - ref.t) / Math.max(1, next.t - ref.t));
+      ref = next.t - ref.t > 120 ? next : { x: mix(ref.x, next.x, f), y: mix(ref.y, next.y, f), t: cutoff };
+    }
+    return { vx: (latest.x - ref.x) / .05, vy: (latest.y - ref.y) / .05 };
   }
 
   steer(targetYaw: number, dt: number, stiffness = 21, maxVel = 17) {
+    this.targetYaw = targetYaw;
     let diff = wrapAngle(targetYaw - this.yaw);
     if (Math.abs(diff) > 2.6 && !this.flipLock) this.flipLock = sin(this.yaw) > 0 ? -1 : 1;
     if (Math.abs(diff) > 2.4 && this.flipLock && Math.sign(diff) !== this.flipLock) diff += tau * this.flipLock;
@@ -570,6 +665,145 @@ export class MotionPhysics {
     this.yawVel = clamp(this.yawVel + accel * dt, -maxVel, maxVel);
     this.yaw = wrapAngle(this.yaw + this.yawVel * dt);
     return this.yaw;
+  }
+
+  /**
+   * Substepped (<= 6 ms) CatController pursuit + smooth curve lead-ahead +
+   * reverse U-turn arc steering. Coordinates and velocities are in Cooper rig units.
+   */
+  pursue(targetX: number, targetZ: number, ptrVx: number, ptrVz: number, dt: number, leash: number, locked: boolean) {
+    if (!this.positioned) this.anchor(targetX, targetZ, leash);
+    if (locked || dt < 1e-5) {
+      const follow = dt > 0 ? 1 - Math.exp(-dt / .05) : 1;
+      this.posX = mix(this.posX, targetX - leash * sin(this.yaw), follow);
+      this.posZ = mix(this.posZ, targetZ - leash * cos(this.yaw), follow);
+      this.bodyVx = this.bodyVz = 0;
+      this.bodySpeed *= Math.exp(-dt / .045);
+      this.yawVel *= Math.exp(-dt / .05);
+      this.backPressure = 0;
+      this.backSteer = false;
+      this.turnSide = 0;
+      this.dashing = false;
+      this.prevTx = targetX;
+      this.prevTz = targetZ;
+      return { forward: 0, lateral: 0, speed: this.bodySpeed, mag: 0 };
+    }
+    const steps = Math.max(1, Math.ceil(dt / .006));
+    const sub = dt / steps;
+    const ptrSpeed = Math.hypot(ptrVx, ptrVz);
+    const stepDist = Math.hypot(targetX - this.prevTx, targetZ - this.prevTz);
+    const jump = stepDist > leash * 2;
+    if (jump && ptrSpeed > .5) {
+      this.dashing = true;
+      this.targetYaw = Math.atan2(ptrVx, ptrVz);
+    } else if (stepDist > .01) {
+      this.dashing = false;
+    }
+    let sumVx = 0, sumVz = 0;
+    for (let k = 1; k <= steps; k++) {
+      const f = this.dashing ? 1 : k / steps;
+      const ax = mix(this.prevTx, targetX, f);
+      const az = mix(this.prevTz, targetZ, f);
+      let dx = ax - this.posX, dz = az - this.posZ;
+      let dist = Math.hypot(dx, dz) || 1e-6;
+
+      // When reversing swiftly toward Cooper, immediately steer into the pointer's velocity.
+      if (!this.backSteer && this.backPressure > .32 && ptrSpeed > 5) this.backSteer = true;
+      if (this.backSteer && (ptrSpeed < 3.2 || dx * ptrVx + dz * ptrVz > .3 * leash * ptrSpeed)) {
+        this.backSteer = false;
+      }
+
+      // Anticipate turns using smoothed velocity lead-ahead (clamped to 1.6x leash).
+      if (!this.dashing) {
+        const leadTime = mix(.045, .115, smooth(ptrSpeed, 6.8, 19.1));
+        let lx = ptrVx * leadTime, lz = ptrVz * leadTime;
+        const leadLen = Math.hypot(lx, lz);
+        const maxLead = 1.6 * leash;
+        if (leadLen > maxLead) { lx *= maxLead / leadLen; lz *= maxLead / leadLen; }
+        const aimX = dx + lx, aimZ = dz + lz;
+        const deadzone = mix(.45, .2, smooth(ptrSpeed, 6.8, 19.1)) * leash;
+        if (this.backSteer && ptrSpeed > .5) {
+          this.targetYaw = Math.atan2(ptrVx, ptrVz);
+        } else if (ptrSpeed > .25 && Math.hypot(aimX, aimZ) > deadzone) {
+          this.targetYaw = Math.atan2(aimX, aimZ);
+        }
+      }
+      this.steer(this.targetYaw, sub, 21, 17);
+
+      const startX = this.posX, startZ = this.posZ;
+      // Elastic leash pull when pointer pulls past reach.
+      if (dist > leash) {
+        const excess = dist - leash;
+        const remain = Math.min(excess * Math.exp(-sub / .026), 1.5);
+        const pull = excess - remain;
+        this.posX += (dx / dist) * pull;
+        this.posZ += (dz / dist) * pull;
+        if (remain < .05 * leash) this.dashing = false;
+      } else {
+        this.dashing = false;
+      }
+
+      // Gentle reposition inside leash + graceful sideways arc on 180-degree reversals.
+      // Orbit toward targetYaw (not stale mid-turn yaw) so turning never stalls halfway.
+      dx = ax - this.posX;
+      dz = az - this.posZ;
+      dist = Math.hypot(dx, dz) || 1e-6;
+      if (!this.dashing && dist <= leash * 1.2) {
+        const S = sin(this.yaw), C = cos(this.yaw);
+        const tS = sin(this.targetYaw), tC = cos(this.targetYaw);
+        const align = dist < .45 * leash ? 1 : smooth((dx * tS + dz * tC) / dist, -.1, .7);
+        const ex = dx - leash * tS, ez = dz - leash * tC;
+        const err = Math.hypot(ex, ez);
+        const backCap = 9.1 * align * (1 - .92 * smooth(ptrSpeed, 11.8, 31.8))
+          * (dist < leash + .025 ? 1 : .4) * (this.backSteer ? .15 : 1);
+        const backAlpha = smooth(this.backPressure, .18, .59) * (1 - smooth(ptrSpeed, 4.3, 5.7));
+        const dotFwd = ptrVx * S + ptrVz * C;
+        const repos = (1 - .85 * backAlpha * smooth(-dotFwd, .18, 1.14))
+          * Math.min(err * (1 - Math.exp(-sub / .06)), backCap * sub);
+        if (err > 1e-6) {
+          this.posX += (ex / err) * repos;
+          this.posZ += (ez / err) * repos;
+        }
+        if (dotFwd < -.18) {
+          this.backPressure = Math.min(2.73, this.backPressure - dotFwd * sub);
+          const latPtr = ptrVx * C - ptrVz * S;
+          if (Math.abs(latPtr) > .3 * ptrSpeed ? this.backPressure < .45 : !this.turnSide) {
+            this.turnSide = Math.abs(latPtr) > .3 * ptrSpeed ? (latPtr > 0 ? -1 : 1) : (S > 0 ? 1 : -1);
+          }
+          const arc = Math.min(5.5 * backAlpha * -dotFwd, 19.5) * sub;
+          this.posX += C * arc * this.turnSide;
+          this.posZ -= S * arc * this.turnSide;
+        } else {
+          this.backPressure = Math.max(0, this.backPressure - 1.8 * sub - Math.max(0, dotFwd) * sub);
+          if (!this.backPressure) this.turnSide = 0;
+        }
+      } else {
+        this.backPressure = Math.max(0, this.backPressure - 1.8 * sub);
+        if (!this.backPressure) this.turnSide = 0;
+      }
+      sumVx += (this.posX - startX) / sub;
+      sumVz += (this.posZ - startZ) / sub;
+    }
+    this.bodyVx = sumVx / steps;
+    this.bodyVz = sumVz / steps;
+    this.prevTx = targetX;
+    this.prevTz = targetZ;
+
+    const S = sin(this.yaw), C = cos(this.yaw);
+    const forward = this.bodyVx * S + this.bodyVz * C;
+    const lateral = this.bodyVx * C - this.bodyVz * S;
+    const mag = Math.hypot(this.bodyVx, this.bodyVz);
+    this.bodySpeed += (Math.hypot(forward, .45 * lateral) - this.bodySpeed) * (1 - Math.exp(-dt / .045));
+    return { forward, lateral, speed: this.bodySpeed, mag };
+  }
+
+  /** True when heading, pursuit position, and secondary springs are all at rest. */
+  settled(targetX: number, targetZ: number, leash: number) {
+    if (!this.positioned) return true;
+    const ex = targetX - leash * sin(this.yaw) - this.posX;
+    const ez = targetZ - leash * cos(this.yaw) - this.posZ;
+    return Math.abs(this.yawVel) < .02 && this.bodySpeed < .05
+      && Math.hypot(ex, ez) < .02 && Math.abs(this.tailX) < .01 && Math.abs(this.lookYaw) < .01;
   }
 
   /** Apply CatController-style secondary inertia (lean, bank, tail swish, look-ahead). */
@@ -588,16 +822,16 @@ export class MotionPhysics {
     }
     const w = this.weight;
     const speedMag = Math.hypot(velX, velZ);
-    const lookTarget = w > .5 && speedMag > 3
-      ? clamp(wrapAngle(targetYaw - this.yaw), -.65, .65) * .65
+    const lookTarget = w > .5 && speedMag > 1.2
+      ? clamp(wrapAngle(targetYaw - this.yaw), -.75, .75) * .72
       : 0;
     this.lookYaw += (lookTarget - this.lookYaw) * (1 - Math.exp(-dt / .055));
     if (w < .005) return pose;
 
     const c = cos(this.yaw), s = sin(this.yaw);
     const jx = this.tx - this.vx, jz = this.tz - this.vz;
-    const fwd = .22 * Math.tanh((jx * s + jz * c) * .04) * w;
-    const lat = .14 * Math.tanh((jx * c - jz * s) * .032) * w;
+    const fwd = .22 * Math.tanh((jx * s + jz * c) * .06) * w;
+    const lat = .14 * Math.tanh((jx * c - jz * s) * .048) * w;
     const swish = .75 * Math.tanh(this.tailX / .75) * w;
     const headLook = this.lookYaw * w;
 

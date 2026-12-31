@@ -2,19 +2,19 @@ import { between, clamp, mix, smooth, type PetPose, type Point, type Vec } from 
 
 export const spec = {
   elevation: 22,
-  skull: [.919, .769, .79] as Vec,
-  pelvis: .665, chest: .65, neck: .535,
-  upper: .556, fore: .538, thigh: .507, shin: .48,
-  front: .289, back: .317, paw: .235, foot: .207,
-  tailN: 10, tailLength: 2.26, tailRoot: .155, tailTip: .083,
-  outline: .116, earBlend: .185, eyeAz: .406, eyeEl: -.081, eyeRadius: .221,
+  skull: [.935, .725, .775] as Vec,
+  pelvis: .665, chest: .655, neck: .49,
+  upper: .515, fore: .495, thigh: .505, shin: .48,
+  front: .325, back: .372, paw: .235, foot: .215,
+  tailN: 10, tailLength: 2.34, tailRoot: .192, tailTip: .074,
+  outline: .13, earBlend: .165, eyeAz: .462, eyeEl: .035, eyeRadius: .216,
 };
 export interface Coat {
   fur: string; rim: string; sticker: string; eye: string; pupil: string; lid: string;
   mouth: string; tongue: string;
 }
 export const black: Coat = {
-  fur: '#000000', rim: '#bfbfbc61', sticker: '#fffcfa', eye: '#fbbf24', pupil: '#000000', lid: '#fbbf24',
+  fur: '#000000', rim: '#bfbfbc6e', sticker: '#fffcfa', eye: '#fbbf24', pupil: '#000000', lid: '#fbbf24',
   mouth: '#8c2016', tongue: '#f3aa96',
 };
 export const cocoa: Coat = { ...black, fur: '#3f352b', rim: '#c6ae8da6', eye: '#88eeff',
@@ -81,9 +81,10 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   const body = [hip, between(hip, chest, .5), chest, between(chest, skull, .48), skull].map(project);
   const ears = p.ears.map((ear, i) => {
     const side = i ? -1 : 1;
-    const height = .43 - .18*p.tuck;
-    return { side, base: face(side*.49, height, -.048),
-      tip: face(side*(.49+.82*sin(ear.splay)), height+.82*cos(ear.splay)-.14*p.tuck, ear.pitch-.05) };
+    const height = .42 - .18*p.tuck;
+    const len = .96;
+    return { side, base: face(side*.48, height, -.045),
+      tip: face(side*(.48+len*sin(ear.splay)), height+len*cos(ear.splay)-.16*p.tuck, ear.pitch-.075) };
   });
   const legs = p.legs.map(({ target, curl }, i) => {
     const side = i < 2 ? 1 : -1, front = i%2 === 0;
@@ -107,12 +108,12 @@ export function solve(p: PetPose, elevation = spec.elevation) {
 
   const tail: Point[] = [];
   const { phase, lift, ground, nest, curl, trail = 0, swish = 0 } = p.tail;
-  // The root follows the hips. Unhook the tip at a run and send the
+  // The root follows the upper rump. Unhook the tip at a run and send the
   // wave down the chain without changing segment lengths mid-stride.
   const root = .29 + trail*.095*cos(phase-.44);
-  let knot = world(add(p.pelvis, [0,-.12,-root]));
+  let knot = world(add(p.pelvis, [0, .05 - .14*p.sit - .14*p.rest, -root]));
   const raisedTail = smooth(lift, .48, .85)*(1-trail);
-  const segment = (spec.tailLength + .29*trail)/(spec.tailN-1);
+  const segment = (spec.tailLength + .14*trail)/(spec.tailN-1);
   const flick = trail*.44*sin(phase-.63);
   for (let i=0; i<spec.tailN; i++) {
     const f = i/(spec.tailN-1);
@@ -120,7 +121,7 @@ export function solve(p: PetPose, elevation = spec.elevation) {
     knot[1] = Math.max(radius, knot[1]);
     tail.push(project(knot));
     const wag = sin(phase - f*2.7 + trail*.73);
-    const angle = lift + raisedTail*(1.12*f + .13*sin(phase*2 - 3*f))
+    const angle = lift + raisedTail*(.94*f + .13*sin(phase*2 - 3*f))
       + (.05 + .1*f)*wag + flick*(f-.5);
     const side = clamp((.19+.22*f)*(1-.28*trail)*wag - swish*(.35+.45*f), -.88, .88);
     const arc = sqrt(1-side*side);

@@ -66,14 +66,14 @@ function eye(ctx: Pen, p: Pose, side: number, coat: Coat) {
     const disk = (r: number, paint: string) => {
       const path = new Path2D();
       for (let i=0; i<32; i++) {
-        const pt = project(1.06*r*cos(tau*i/32), r*sin(tau*i/32)*(1-1.04*p.closed));
+        const pt = project(1.02*r*cos(tau*i/32), r*sin(tau*i/32)*(1-1.04*p.closed));
         path.lineTo(pt.x,pt.y);
       }
       path.closePath();
       fill(ctx, path, paint);
     };
     disk(spec.eyeRadius,coat.eye);
-    disk(spec.eyeRadius-.062,coat.pupil);
+    disk(spec.eyeRadius-.055,coat.pupil);
   }
   ctx.restore();
 }
@@ -88,7 +88,7 @@ function mouth(ctx: Pen, p: Pose, coat: Coat) {
   ctx.globalAlpha *= alpha;
   ctx.translate(lip.x,lip.y);
   ctx.rotate(atan2(top.x-p.head.x,p.head.y-top.y));
-  ctx.scale(clamp((front.depth-p.head.depth)*1.14,.14,1)*(.72+.28*p.mouth), p.mouth);
+  ctx.scale(clamp((front.depth-p.head.depth)*1.14,.14,1)*(.82+.3*p.mouth), p.mouth*1.08);
   const opening = new Path2D('M-.256 .04 C-.26 -.092 .26 -.092 .256 .04 C.23 .429 -.23 .429 -.256 .04');
   fill(ctx, opening, coat.mouth);
   ctx.clip(opening);

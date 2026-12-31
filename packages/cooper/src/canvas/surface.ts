@@ -56,14 +56,14 @@ export class Surface {
     grid.reset(pixels);
     const [hip, mid, chest, neck, head] = p.body;
     const lift = { ...mid, y: mid.y-.076 };
-    this.segment(1, hip, chest, spec.pelvis+.023*p.breath+.136*p.sit, spec.chest+.023*p.breath, 8, lift);
-    this.segment(1, chest, head, spec.neck+.05, spec.neck-.04, 5, neck);
+    this.segment(1, hip, chest, spec.pelvis+.023*p.breath+.19*p.sit, spec.chest+.023*p.breath+.075*p.sit, 8, lift);
+    this.segment(1, chest, head, spec.neck+.045+.06*p.sit, spec.neck-.03+.05*p.sit, 5, neck);
     grid.merge(1, .19);
     for (let j=0; j<p.tail.length-1; j++) {
       const a = p.tail[j], b = p.tail[j+1];
       for (let i = 0; i<3; i++) {
         const f = (j+i/3)/(p.tail.length-1);
-        this.bead(2, interpolate(a,b,i/3), mix(spec.tailRoot,spec.tailTip,f), a,b,.078,.027);
+        this.bead(2, interpolate(a,b,i/3), mix(spec.tailRoot,spec.tailTip,f**.9), a,b,.082,.028);
       }
     }
     const tip = p.tail.at(-1)!;
@@ -71,8 +71,9 @@ export class Surface {
     grid.merge(2, .126);
     p.legs.forEach(({ front, root, knee, foot, toe }, i) => {
       const part = 3+i;
-      this.segment(part, root, knee, front ? spec.front : spec.back+.069*p.sit, .243, 4);
-      this.segment(part, knee, foot, .244, spec.paw, 4);
+      const midR = front ? .272 : .295 + .085*p.sit;
+      this.segment(part, root, knee, front ? spec.front : spec.back+.125*p.sit, midR, 4);
+      this.segment(part, knee, foot, midR, spec.paw, 4);
       this.segment(part, foot, toe, spec.paw, spec.foot, 2);
       grid.merge(part, .155);
     });
@@ -83,10 +84,10 @@ export class Surface {
       a.depth**2+b.depth**2+c.depth**2, .1);
     grid.merge(headPart, .16);
     p.ears.forEach(({ base, tip }, i) => {
-      for (let j=0; j<=10; j++) {
-        const t = j/10;
-        const radius = .079 + .305*(1-t**1.62);
-        this.bead(8+i, interpolate(base, tip, t), radius, base, tip, .051, .034);
+      for (let j=0; j<=12; j++) {
+        const t = j/12;
+        const radius = .052 + .32*(1-t**1.45);
+        this.bead(8+i, interpolate(base, tip, t), radius, base, tip, .054, .03);
       }
       grid.merge(8+i, spec.earBlend);
     });
@@ -134,8 +135,8 @@ export class Surface {
         for (let i=0; i<n; i++) {
           const back = this.depth(x[i], y[i], others);
           const front = this.depth(x[i], y[i], own, .046);
-          const contrast = back === -Infinity ? 0 : clamp((front-back-.03)*2.7);
-          width[i] = contrast*(part === headPart ? .014 : .012);
+          const contrast = back === -Infinity ? 0 : clamp((front-back-.028)*2.9);
+          width[i] = contrast*(part === headPart ? .018 : .015);
           if (contrast > 0) visible = true;
         }
         if (!visible) return;
