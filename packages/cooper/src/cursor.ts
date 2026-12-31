@@ -334,17 +334,28 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       : clip === 'sit' || clip === 'loading' ? .25 : 0;
     pose = physics.applySecondary(blended, dt, physics.bodyVx, physics.bodyVz, physics.targetYaw, secondaryWeight);
     const rig = solve(pose);
+    const yarnBall = holding ? press?.target.closest('[data-dragging]') ?? null : null;
     if (holding) {
-      // Pivot around the raised front paws. For yarn balls, rest the paws on
-      // the upper-back rim instead of covering the center; when facing away,
-      // leave room for the grab point to clear the projected head.
+      // Pivot around the raised front paws. For dragged yarn balls, align
+      // Cooper directly to the ball's visual center and shared ground plane
+      // (matching Cat Cursor's grab geometry) so his paws press snugly into
+      // the upper-back rim regardless of where the ball was grabbed.
       const grip = rig.grip();
       const forward = Math.cos(rig.yaw);
-      const yarnBall = !!press?.target.closest('[data-dragging]');
-      const ballShift = yarnBall ? size*.1 : 0;
       const clearance = (beside ? pointerClearance : 0) + size*.32*Math.max(0, -forward)**4;
-      const gap = -grip.x*scale - Math.sin(rig.yaw)*(ballShift + clearance);
-      const lift = -(origin + grip.y)*scale - forward*(ballShift*.37 + clearance) - (yarnBall ? size*.06 : 0);
+      let gap: number, lift: number;
+      if (yarnBall) {
+        const rect = yarnBall.getBoundingClientRect();
+        const bcx = rect.left + rect.width/2 - x;
+        const bcy = rect.top + rect.height/2 - y;
+        const br = rect.width * (29/64);
+        const reach = br*.74 + clearance;
+        gap = bcx - grip.x*scale - Math.sin(rig.yaw)*reach;
+        lift = bcy - (origin + grip.y)*scale - forward*reach*.3746 - br*.24;
+      } else {
+        gap = -grip.x*scale - Math.sin(rig.yaw)*clearance;
+        lift = -(origin + grip.y)*scale - forward*clearance;
+      }
       const inset = Math.min(size*.35, innerHeight/2);
       offsetX = mix(offsetX, clamp(gap, margin-x, innerWidth-margin-x), holdBlend);
       offsetY = mix(offsetY, clamp(lift, inset-y, innerHeight-inset-y), holdBlend);
@@ -357,7 +368,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     ctx.clearRect(-extent, -extent, extent*2, extent*2);
     drawPose(ctx, rig, { x: offsetX, y: offsetY, size, shadow: true, coat: options.coat, bones: options.bones });
     options.onPose?.(pose);
-    if (beside) return;
+    if (beside || yarnBall) return;
     // Center the small, high-contrast point on the browser's exact hit coordinates.
     drawCursorPoint(ctx, clickable);
   }

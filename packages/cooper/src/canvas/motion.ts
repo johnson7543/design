@@ -252,18 +252,18 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const closed = Math.max(blink, smooth(nest, .45, .84), action === 'wake' ? stretch**.7 : 0, happy);
   const rear = raise*(both ? 1 : .35);
   const groundStretch = carrying ? 0 : stretch;
-  const pitch = -.22 + nod + rest*.27 + groundStretch*.16 + (carrying ? .08 : 0) - rear*.14 + .94*tuck;
+  const pitch = -.22 + nod + rest*.27 + groundStretch*.16 + (carrying ? .15 : 0) - rear*.14 + .94*tuck;
   // The hips rise before the shoulders. Lengthen the spine at takeoff.
   const hips = gallop ? .14*cos(phase+.75) - .02 : carrying ? .75*bounce : bounce;
   const shoulders = gallop ? .145*bound - .075 : carrying ? .45*bounce : bounce;
   const extension = gallop ? .17*bound - .01 : 0;
-  const pelvis: Vec = [sway, 1.16 + hips + .026*breath - .45*sit - .49*rest + .18*groundStretch + (carrying ? .08 : 0),
-    -.65 + .37*sit + .27*rest + .19*tuck + .095*rear - extension - .12*groundStretch - (carrying ? .17 : 0)];
-  const chest: Vec = [carrying ? -.2*sway : -sway, 1.27 + shoulders + .035*breath + .21*sit - .62*rest - .51*groundStretch + .39*rear - .51*strike - (carrying ? .37 : 0),
-    .62 - .46*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension - .02*groundStretch - (carrying ? .08 : 0)];
+  const pelvis: Vec = [sway, 1.16 + hips + .026*breath - .45*sit - .49*rest + .18*groundStretch + (carrying ? .19 : 0),
+    -.65 + .37*sit + .27*rest + .19*tuck + .095*rear - extension - .12*groundStretch - (carrying ? .21 : 0)];
+  const chest: Vec = [carrying ? -.2*sway : -sway, 1.27 + shoulders + .035*breath + .21*sit - .62*rest - .51*groundStretch + .39*rear - .51*strike - (carrying ? .27 : 0),
+    .62 - .46*sit - .4*rear - .26*rest + .18*strike - .19*tuck + extension - .02*groundStretch - (carrying ? .12 : 0)];
   const head: Vec = [carrying ? -.15*sway : chest[0] - .16*nest,
-    carrying ? 2.01 + .25*bounce + .026*breath : chest[1] + .77 + .026*breath - .59*rest - .22*groundStretch - .14*strike + .23*sit,
-    carrying ? .74 : chest[2] + .33 - .14*sit - .15*rear + .06*groundStretch - .17*tuck];
+    carrying ? 2.02 + .25*bounce + .026*breath : chest[1] + .77 + .026*breath - .59*rest - .22*groundStretch - .14*strike + .23*sit,
+    carrying ? .64 : chest[2] + .33 - .14*sit - .15*rear + .06*groundStretch - .17*tuck];
   if (gallop) {
     // Rise into the long reach, then make a smaller rebound as the paws gather.
     head[1] = 2.03 + .158*cos(phase-1.97) + .098*cos(phase*2+1.72);
@@ -272,9 +272,9 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const ears = [1, -1].map(side => {
     const twitch = run || carrying ? 0 : (side > 0 ? pulse(.09, .155, .21) : pulse(.71, .78, .83))*(1-.72*nest);
     const trail = gallop ? -.15 + .12*cos(phase+.08*side)
-      : carrying ? .05 + (moving ? .04*sin(phase*2+side) : 0)
+      : carrying ? -.11 + (moving ? .04*sin(phase*2+side) : 0)
       : moving ? .065*sin(phase*2+side) : .14*twitch;
-    return { pitch: trail - .42*tuck - .19*strike, splay: .10 + .24*twitch + .17*rest + .24*mouth + (carrying ? .01 : 0) };
+    return { pitch: trail - .42*tuck - .19*strike, splay: .10 + .24*twitch + .17*rest + .24*mouth + (carrying ? .04 : 0) };
   });
   const pivot = 1.01, squash = 1 - .065*strike - .07*tuck;
   const footScale = Math.sqrt(squash);
@@ -298,14 +298,14 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       reach += front ? -.87 : .69;
     } else if (front) {
       // When dragging, raise both front paws steadily onto the upper edge of the item.
-      const reachOut = gripping ? .74 : .84*groundStretch;
-      width = gripping ? .29 : .435 + 1.14*high - .084*groundStretch - .11*hit - .155*(sit+rest);
+      const reachOut = gripping ? .84 : .84*groundStretch;
+      width = gripping ? .26 : .435 + 1.14*high - .084*groundStretch - .11*hit - .155*(sit+rest);
       reach += -.76 + .20*sit + .22*rest - reachOut - .22*high - 1.01*hit;
-      step += gripping ? .975 : high*(both ? 2.7 : 2.49);
-      if (gripping) curl = .08;
+      step += gripping ? 1.15 : high*(both ? 2.7 : 2.49);
+      if (gripping) curl = 0;
     } else {
       width = .38 + .20*sit + .049*rest + (both ? -.104 : .047)*rear;
-      reach += .70 - .62*sit - .36*rest - .28*rear + .14*groundStretch + (carrying ? .16 : 0);
+      reach += .70 - .62*sit - .36*rest - .28*rear + .14*groundStretch + (carrying ? .34 : 0);
       if (both) step += .18*rear;
     }
     // Compensate for torso squash at the IK target so the supporting foot stays planted.
@@ -314,7 +314,7 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     return { target, curl: high + .65*tuck + curl };
   }));
   const tailLift = gallop ? .56 + .185*sin(phase-.26)
-    : carrying ? 1.34 + (moving ? .04*sin(2*phase) : .03*sin(phase))
+    : carrying ? 1.44 + (moving ? .04*sin(2*phase) : .03*sin(phase))
     : .92 + .26*groundStretch - .21*rear - .91*fall - .17*mouth;
   return {
     action, t, breath, rest, sit, stretch, tuck,
@@ -323,7 +323,9 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
     pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest,
       roll: tilt - .25*nest + (carrying ? (moving ? .035 : .02)*sin(phase) : 0) },
     legs, ears, eyes: { closed, happy, dizzy }, mouth,
-    tail: { phase: phase - .38*rear, lift: tailLift, ...(gallop ? { trail: 1 } : carrying ? { trail: .4 } : groundStretch > .05 ? { trail: .3*groundStretch } : {}),
+    tail: { phase: phase - .38*rear, lift: tailLift,
+      ...(gallop ? { trail: 1 } : groundStretch > .05 ? { trail: .3*groundStretch } : {}),
+      ...(carrying ? { hook: .22 } : {}),
       curl: 1.44 + 3.12*nest, ground: clamp(rest + sit + tuck + .35*fall), nest, swish: 0 },
   };
 }
@@ -408,7 +410,7 @@ export function blendPose(a: PetPose, b: PetPose, t: number): PetPose {
     eyes: { closed: m(a.eyes.closed, b.eyes.closed), happy: m(a.eyes.happy, b.eyes.happy), dizzy: m(a.eyes.dizzy, b.eyes.dizzy) },
     mouth: m(a.mouth, b.mouth),
     tail: { phase: angle(a.tail.phase, b.tail.phase), lift: angle(a.tail.lift, b.tail.lift),
-      trail: m(a.tail.trail ?? 0, b.tail.trail ?? 0),
+      trail: m(a.tail.trail ?? 0, b.tail.trail ?? 0), hook: m(a.tail.hook ?? 1, b.tail.hook ?? 1),
       curl: m(a.tail.curl, b.tail.curl), ground: m(a.tail.ground, b.tail.ground), nest: m(a.tail.nest, b.tail.nest),
       swish: m(a.tail.swish ?? 0, b.tail.swish ?? 0) },
   };
@@ -421,8 +423,8 @@ function hermite(dur: number, t: number): [number, number] {
   return [1 - 10 * u3 + 15 * u4 - 6 * u5, (u - 6 * u3 + 8 * u4 - 3 * u5) * dur];
 }
 
-// Channel layout for inertialization (51 channels; angles wrapped along shortest arc; tail decays 1.6x slower).
-const POSE_CHANNELS = 51;
+// Channel layout for inertialization (52 channels; angles wrapped along shortest arc; tail decays 1.6x slower).
+const POSE_CHANNELS = 52;
 const ANGLE_CHANNEL = new Uint8Array(POSE_CHANNELS);
 for (const i of [6, 7, 8, 18, 19, 20, 40, 41, 42, 43, 44, 45]) ANGLE_CHANNEL[i] = 1;
 const TAIL_START = 44;
@@ -446,7 +448,7 @@ function packPose(pose: PetPose, worldYaw: number, out: Float64Array) {
   out[k++] = pose.ears[0].pitch; out[k++] = pose.ears[0].splay;
   out[k++] = pose.ears[1].pitch; out[k++] = pose.ears[1].splay;
   out[k++] = pose.tail.phase; out[k++] = pose.tail.lift;
-  out[k++] = pose.tail.trail ?? 0; out[k++] = pose.tail.curl;
+  out[k++] = pose.tail.trail ?? 0; out[k++] = pose.tail.hook ?? 1; out[k++] = pose.tail.curl;
   out[k++] = pose.tail.ground; out[k++] = pose.tail.nest; out[k++] = pose.tail.swish ?? 0;
 }
 
@@ -471,7 +473,7 @@ function unpackPose(template: PetPose, worldYaw: number, v: Float64Array): PetPo
     { pitch: v[k++], splay: v[k++] },
   ];
   const tail = {
-    phase: v[k++], lift: v[k++], trail: clamp(v[k++]),
+    phase: v[k++], lift: v[k++], trail: clamp(v[k++]), hook: clamp(v[k++]),
     curl: v[k++], ground: clamp(v[k++]), nest: clamp(v[k++]), swish: v[k++],
   };
   return { ...template, breath, rest, sit, stretch, tuck, mouth, root, pelvis, chest, head, legs, ears, tail };

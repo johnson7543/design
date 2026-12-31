@@ -173,9 +173,11 @@ targets past five pixels, immediately past 20 pixels from a stationary
 press, or after holding past five pixels for 180 ms. Advance the stride by distance relative to Cooper's size, with the same cadence
 limit as a free run. Drive the hind legs, hips and tail through an alternating
 walk stride (never bounding both hind legs together) while holding both compact,
-natural-length front paws raised steadily against the item (resting on the
-upper-back rim of dragged yarn balls) with an upright tail and open eyes so the
-grab point stays steady through turns. After 130 ms without movement, settle
+natural-length front paws raised steadily against the item with an upright tail
+and open eyes so the grab point stays steady through turns. While actively
+dragging a yarn ball, align Cooper to the ball's visual center and shared ground
+plane so the raised paws hug its upper-back rim regardless of where it was
+grabbed, and hide the Replace-mode gold point until release. After 130 ms without movement, settle
 into **Stretch** in that same raised hold with the hind paws planted. Keep the last heading through pauses and tiny
 pointer movements. Resume running as soon as the drag continues. In both
 cursor modes, adjust Cooper's position at viewport edges without changing

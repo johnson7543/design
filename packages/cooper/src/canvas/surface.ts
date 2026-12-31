@@ -86,7 +86,7 @@ export class Surface {
     p.ears.forEach(({ base, tip }, i) => {
       for (let j=0; j<=12; j++) {
         const t = j/12;
-        const radius = .052 + .32*(1-t**1.45);
+        const radius = .044 + .275*(1-t**1.22);
         this.bead(8+i, interpolate(base, tip, t), radius, base, tip, .054, .03);
       }
       grid.merge(8+i, spec.earBlend);

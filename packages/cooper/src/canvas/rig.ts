@@ -7,7 +7,7 @@ export const spec = {
   upper: .515, fore: .495, thigh: .505, shin: .48,
   front: .325, back: .372, paw: .235, foot: .215,
   tailN: 10, tailLength: 2.34, tailRoot: .192, tailTip: .074,
-  outline: .13, earBlend: .165, eyeAz: .462, eyeEl: .035, eyeRadius: .216,
+  outline: .13, earBlend: .115, eyeAz: .462, eyeEl: .035, eyeRadius: .216,
 };
 export interface Coat {
   fur: string; rim: string; sticker: string; eye: string; pupil: string; lid: string;
@@ -81,19 +81,23 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   const body = [hip, between(hip, chest, .5), chest, between(chest, skull, .48), skull].map(project);
   const ears = p.ears.map((ear, i) => {
     const side = i ? -1 : 1;
-    const height = .42 - .18*p.tuck;
-    const len = .96;
-    return { side, base: face(side*.48, height, -.045),
-      tip: face(side*(.48+len*sin(ear.splay)), height+len*cos(ear.splay)-.16*p.tuck, ear.pitch-.075) };
+    const height = .47 - .16*p.tuck;
+    const len = .85;
+    return { side, base: face(side*.52, height, -.04),
+      tip: face(side*(.52+len*sin(ear.splay)), height+len*cos(ear.splay)-.14*p.tuck, ear.pitch-.075) };
   });
   const legs = p.legs.map(({ target, curl }, i) => {
     const side = i < 2 ? 1 : -1, front = i%2 === 0;
-    const root = add(front ? p.chest : p.pelvis, [side*(front ? .403 : .36), -.06, 0]);
+    const lifted = front ? smooth(target[1] - spec.paw, .35, .85)*(1 - clamp(curl)) : 0;
+    const root = add(front ? p.chest : p.pelvis, [side*(front ? .403 : .36), -.06 - .16*lifted, 0]);
     const solved = solveLeg(root, target, front, side);
     const foot = world(solved.foot), knee = world(solved.knee);
     foot[1] = Math.max(foot[1], spec.paw);
     knee[1] = Math.max(knee[1], spec.paw);
-    const toe = add(foot, linear([0, -.025+.17*curl, .188-.124*curl]));
+    const groundToe = linear([0, -.025+.17*curl, .188-.124*curl]);
+    const foreDir = unit(diff(foot, knee));
+    const raisedToe = scale(foreDir, .21);
+    const toe = add(foot, between(groundToe, raisedToe, lifted));
     toe[1] = Math.max(toe[1], spec.foot);
     return { side, front, high: curl, root: project(world(root)), foot: project(foot), knee: project(knee),
       toe: project(toe), ground: onFloor(foot), step: foot[1]-spec.paw };
@@ -107,12 +111,13 @@ export function solve(p: PetPose, elevation = spec.elevation) {
   };
 
   const tail: Point[] = [];
-  const { phase, lift, ground, nest, curl, trail = 0, swish = 0 } = p.tail;
-  // The root follows the upper rump. Unhook the tip at a run and send the
+  const { phase, lift, ground, nest, curl, trail = 0, swish = 0, hook = 1 } = p.tail;
+  // The root follows the upper-back rump. Unhook the tip at a run and send the
   // wave down the chain without changing segment lengths mid-stride.
-  const root = .29 + trail*.095*cos(phase-.44);
-  let knot = world(add(p.pelvis, [0, .05 - .14*p.sit - .14*p.rest, -root]));
-  const raisedTail = smooth(lift, .48, .85)*(1-trail);
+  const upright = smooth(lift, .48, .85)*(1 - trail)*(1 - ground);
+  const root = .29 + .16*upright + trail*.095*cos(phase-.44);
+  let knot = world(add(p.pelvis, [0, .05 + .10*upright - .14*p.sit - .14*p.rest, -root]));
+  const raisedTail = smooth(lift, .48, .85)*(1-trail)*hook;
   const segment = (spec.tailLength + .14*trail)/(spec.tailN-1);
   const flick = trail*.44*sin(phase-.63);
   for (let i=0; i<spec.tailN; i++) {
