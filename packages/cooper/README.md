@@ -9,10 +9,10 @@ Cooper is an animated Canvas 2D cat for React 19. Use Cooper as the app-wide mou
 
 ## Install
 
-Install the prerelease in an existing React 19 web application:
+Install in an existing React 19 web application:
 
 ```sh
-npm install @johnson7543/cooper@next
+npm install @johnson7543/cooper
 ```
 
 Your app provides React and React DOM (`^19.0.0`). Scoped styles are injected automatically; no separate CSS import is required.
@@ -21,7 +21,7 @@ To test a local archive from the source repository or the demo's Export dialog:
 
 ```sh
 npm run pack:cooper
-npm install ./artifacts/cooper/johnson7543-cooper-0.1.0-rc.1.tgz
+npm install ./artifacts/cooper/johnson7543-cooper-0.1.0.tgz
 ```
 
 The workspace also writes a stable offline copy to `artifacts/cooper/dist/cooper.tgz` for the demo's Export download.

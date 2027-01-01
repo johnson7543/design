@@ -1,6 +1,6 @@
 {
   "name": "@johnson7543/cooper",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0",
   "type": "module",
   "description": "A Canvas cat for React with an app-wide mouse cursor, an interactive playground and a standalone animation player.",
   "license": "MIT",
@@ -24,7 +24,7 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/",
-    "tag": "next"
+    "tag": "latest"
   },
   "main": "./dist/cooper.cjs",
   "module": "./dist/cooper.js",

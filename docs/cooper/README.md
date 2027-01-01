@@ -13,16 +13,17 @@ timing. Cooper runs entirely from local code and bundled sound.
 | [Interface style principles](style-principles.md) | Active | Likeness, stage, gesture table, timing and inspection |
 | [Color mappings](color-mappings.md) | Active | Coats, facial details, bones, stage and controls |
 | [Release procedure](releasing.md) | Active | Package checks, reproducible packing, npm trusted publishing and website sync |
-| [Release notes](release-notes.md) | Draft | Version history and consumer upgrade notes |
+| [Release notes](release-notes.md) | Active | Version history and consumer upgrade notes |
+| [Release records](releases/README.md) | Active | Archived source commits, checksums, CI and registry verification evidence |
 
 ## Use Cooper in React
 
 The [React 19 package](../../packages/cooper/README.md) includes TypeScript
-declarations, ES modules, CommonJS and scoped styles. In the Design app,
-choose the Cooper card or visit `/cooper`. Open Export, select React and
-download `cooper.tgz`. With the archive in the consuming project's root, run
-`npm install ./cooper.tgz`. The workspace builds the same file with
-`npm run pack:cooper` in `artifacts/cooper/dist/`.
+declarations, ES modules, CommonJS and scoped styles. Install it from npm with
+`npm install @johnson7543/cooper`, or open Cooper's Export dialog in the Design
+app to download `cooper.tgz` for offline installation (`npm install ./cooper.tgz`).
+The workspace builds the same archive with `npm run pack:cooper` in
+`artifacts/cooper/`.
 
 The demo opens in **Cursor**. **Replace cursor** uses
 Cooper and a gold click point. **Beside cursor** keeps your usual pointer

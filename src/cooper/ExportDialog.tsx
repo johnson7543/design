@@ -23,7 +23,7 @@ function reactSnippet({ selection, bones, cursor, shadow }: ExportProps) {
     bones && 'bones', shadow && 'shadow',
   ].filter(Boolean);
   const element = [component, ...props].join(' ');
-  if (cursor) return `// npm install ./cooper.tgz
+  if (cursor) return `// npm install @johnson7543/cooper
 import { CooperProvider } from "@johnson7543/cooper";
 import App from "./App";
 
@@ -34,7 +34,7 @@ export default function Root() {
     </CooperProvider>
   );
 }`;
-  return `// npm install ./cooper.tgz
+  return `// npm install @johnson7543/cooper
 import { ${component} } from "@johnson7543/cooper";
 
 export default function App() {
@@ -43,7 +43,7 @@ export default function App() {
 }
 
 const formats = {
-  react: ['React', 'Download the package and install it in your React 19 project.'],
+  react: ['React', 'Install @johnson7543/cooper from npm, or download cooper.tgz for offline use.'],
   javascript: ['JavaScript', 'Save cooper.js beside your app and import it as an ES module.'],
   png: ['PNG', 'Download the selected animation or all 128 views as transparent PNG strips.'],
 } as const;

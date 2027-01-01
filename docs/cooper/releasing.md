@@ -1,9 +1,9 @@
 # Releasing Cooper
 
-Status: Release pipeline prepared; `0.1.0-rc.1` bootstrap pending<br>
+Status: `0.1.0-rc.1` bootstrapped on `next` and GitHub OIDC trusted publishing configured; `0.1.0` stable release ready<br>
 Scope: `@johnson7543/cooper`, its standalone `cooper.js` bundle, and the `/cooper` website demo
 
-[Documentation index](README.md) · [Release notes](release-notes.md)
+[Documentation index](README.md) · [Release notes](release-notes.md) · [Release records](releases/README.md)
 
 ## Consumer documentation
 
@@ -30,8 +30,8 @@ npm run release:cooper:check
 npm run test:cooper-release
 npm run typecheck:cooper
 npm run pack:cooper
-npm run check:cooper-package -- --tarball artifacts/cooper/johnson7543-cooper-0.1.0-rc.1.tgz
-npm run check:cooper-package -- --tarball artifacts/cooper/johnson7543-cooper-0.1.0-rc.1.tgz --react-version 19.0.0 --online
+npm run check:cooper-package -- --tarball artifacts/cooper/johnson7543-cooper-0.1.0.tgz
+npm run check:cooper-package -- --tarball artifacts/cooper/johnson7543-cooper-0.1.0.tgz --react-version 19.0.0 --online
 ```
 
 Packing builds `@johnson7543/cooper` and retains the versioned archive
@@ -76,11 +76,13 @@ OIDC trusted publishing (`id-token: write`). No long-lived `NPM_TOKEN` secret is
 required once trusted publishing is configured. See
 [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
 
-## First publication bootstrap (`0.1.0-rc.1`)
+## First publication bootstrap (completed)
 
-`npm trust github` requires the package to already exist on npm. Perform a
-one-time manual bootstrap for `0.1.0-rc.1` on the `next` channel from a verified
-clean-commit archive (built with `workingTreeDirty: false`):
+The first public prerelease is `0.1.0-rc.1` on `next`, published manually from
+the verified clean-commit archive (`8d77cb8`) with 2FA; see the
+[prerelease record](releases/0-1-0-rc-1.md) for the exact checksums, CI runs,
+and registry verification. Do not repeat publication or push a tag for this
+immutable version.
 
 ```sh
 npm login
@@ -89,13 +91,8 @@ sha256sum --check SHA256SUMS
 npm publish ./johnson7543-cooper-0.1.0-rc.1.tgz --access public --tag next
 ```
 
-Do not push a `cooper-v0.1.0-rc.1` publishing tag for a manually published
-version; npm versions are immutable. Note that on a brand-new npm package, npm
-may initially assign `latest` alongside `next` even when `--tag next` is passed;
-publishing stable `0.1.0` via OIDC moves `latest` cleanly to `0.1.0`.
-
-Immediately after the bootstrap publish succeeds, configure GitHub OIDC trusted
-publishing (with account 2FA):
+Following the bootstrap publish, GitHub OIDC trusted publishing was configured
+with:
 
 ```sh
 npm trust github @johnson7543/cooper --repo johnson7543/design --file publish-cooper.yml --allow-publish
