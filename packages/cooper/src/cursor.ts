@@ -48,11 +48,12 @@ export interface CursorOptions {
   reducedMotion?: boolean;
 }
 
-const native = [
+const baseNative = [
   'input', 'textarea', 'select', '[contenteditable]', '[role="textbox"]', ':disabled',
-  '[aria-disabled="true"]', 'iframe', 'dialog', '[popover]', 'video[controls]', '.cooper-pet',
+  '[aria-disabled="true"]', 'iframe', 'video[controls]', '.cooper-pet',
   '[data-cooper-cursor="native"]',
-].join(',');
+];
+const topLayerSelector = 'dialog[open], [popover]:popover-open';
 const inactive = { command() {}, configure() {}, destroy() {} };
 const free = new Set<Action>(['idle', 'walk', 'run', 'sit']);
 const pointerClearance = 12;
@@ -75,6 +76,11 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   canvas.className = 'cooper-cursor';
   canvas.setAttribute('aria-hidden', 'true');
   canvas.hidden = true;
+  // Promote into the browser Top Layer when supported so Cooper stays above
+  // native <dialog>.showModal() modals and [popover] overlays.
+  const topLayer = typeof canvas.showPopover === 'function' && typeof canvas.hidePopover === 'function';
+  if (topLayer) canvas.popover = 'manual';
+  const native = (topLayer ? baseNative : [...baseNative, 'dialog', '[popover]']).join(',');
   const style = document.createElement('style');
   style.textContent = styles;
   document.head.append(style);
@@ -84,6 +90,33 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     canvas.remove();
     style.remove();
     return inactive;
+  }
+
+  let promoting = false;
+  let topModal: Element | null = null;
+  function promoteTopLayer() {
+    if (!topLayer || promoting || canvas.hidden || !canvas.isConnected) return;
+    promoting = true;
+    try {
+      if (canvas.matches(':popover-open')) canvas.hidePopover();
+      canvas.showPopover();
+    } catch {
+      // Fall back to z-index if the document is inactive or detached.
+    } finally {
+      promoting = false;
+    }
+  }
+  function demoteTopLayer() {
+    topModal = null;
+    if (!topLayer || promoting) return;
+    promoting = true;
+    try {
+      if (canvas.matches(':popover-open')) canvas.hidePopover();
+    } catch {
+      // Ignore invalid state if already closed or disconnected.
+    } finally {
+      promoting = false;
+    }
   }
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -538,6 +571,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (!target) return;
     if (!beside) target.removeAttribute('data-cooper-cursor-active');
     target = null;
+    demoteTopLayer();
     canvas.hidden = true;
     cancelAnimationFrame(raf);
     swats.reset();
@@ -629,6 +663,15 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       target = node;
       if (!beside) target.setAttribute('data-cooper-cursor-active', '');
       if (returning) lastPaint = 0;
+      if (topLayer && !first) {
+        const modal = node.closest(topLayerSelector);
+        if (modal && modal !== topModal) {
+          topModal = modal;
+          promoteTopLayer();
+        } else if (!modal) {
+          topModal = null;
+        }
+      }
     }
     const moved = clientX !== x || clientY !== y;
     const prevX = x, prevY = y;
@@ -678,6 +721,8 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       show(resuming ? 'walk' : 'idle', true);
       paint(now);
       canvas.hidden = false;
+      topModal = topLayer ? node.closest(topLayerSelector) : null;
+      promoteTopLayer();
     }
     // A native drag can resume with a new target immediately after pointercancel.
     if (nativeDrag) return hold(nativeDrag, now);
@@ -720,7 +765,8 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (event.pointerType !== 'mouse') return hide();
     if (event.type === 'pointermove' && !(event.buttons & 1)) release();
     const moving = !!target && lastPointerMove > 0 && performance.now() - lastPointerMove < 130;
-    track(event.target, event.clientX, event.clientY, event.timeStamp);
+    const hit = event.composedPath?.()[0] ?? event.target;
+    track(hit, event.clientX, event.clientY, event.timeStamp);
     if (!target || event.type !== 'pointerdown' || event.button > 2) return;
     options.audio?.unlock();
     press = event.button === 0 && !event.ctrlKey
@@ -793,6 +839,43 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   document.addEventListener('fullscreenchange', () => hide(), passive);
   motion.addEventListener('change', retarget, passive);
   contrast.addEventListener('change', retarget, passive);
+  let modalObserver: MutationObserver | undefined;
+  if (topLayer) {
+    // Re-promote Cooper whenever a native <dialog>.showModal() or [popover]
+    // enters the Top Layer after the cursor canvas was already shown.
+    window.addEventListener('toggle', event => {
+      if (promoting || !target || canvas.hidden || event.target === canvas) return;
+      if ((event as ToggleEvent).newState === 'open') {
+        topModal = event.target instanceof Element ? event.target : null;
+        promoteTopLayer();
+      }
+    }, passive);
+    modalObserver = new MutationObserver(records => {
+      if (promoting || !target || canvas.hidden) return;
+      for (const record of records) {
+        if (record.type === 'attributes' && record.target instanceof HTMLDialogElement && record.target.open) {
+          topModal = record.target;
+          promoteTopLayer();
+          return;
+        }
+        for (const added of record.addedNodes) {
+          if (added instanceof HTMLDialogElement && added.open) {
+            topModal = added;
+            promoteTopLayer();
+            return;
+          }
+          if (added instanceof Element && added.querySelector('dialog[open]')) {
+            topModal = added.querySelector('dialog[open]');
+            promoteTopLayer();
+            return;
+          }
+        }
+      }
+    });
+    modalObserver.observe(document.documentElement, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ['open'],
+    });
+  }
   return {
     command,
     configure(settings: CursorOptions) {
@@ -815,6 +898,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       }
     },
     destroy() {
+      modalObserver?.disconnect();
       events.abort();
       hide();
       canvas.remove();

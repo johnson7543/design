@@ -1,15 +1,21 @@
-canvas.cooper-cursor {
+canvas.cooper-cursor,
+canvas.cooper-cursor:popover-open {
   all: initial;
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
   z-index: 2147483647;
   pointer-events: none !important;
   user-select: none;
   will-change: transform;
 }
 
-canvas.cooper-cursor[hidden] {
+canvas.cooper-cursor[hidden],
+canvas.cooper-cursor[hidden]:popover-open {
   display: none !important;
 }
 

@@ -47,6 +47,12 @@ export function CursorDemo(props: CursorProps) {
   const [live, setLive] = useState<Action | null>(null);
   const last = useRef<PetPose | null>(null);
 
+  // Snapshot Cooper's visible heading when Export pauses the stage so the PNG
+  // preview keeps the direction Cooper had when the user opened Export.
+  useEffect(() => {
+    if (paused && last.current) onDirection(last.current.root.yaw*4/Math.PI);
+  }, [paused, onDirection]);
+
   // Hand off the heading to the preview and export when the cursor hides.
   // Per-frame movement stays outside React state.
   const onPose = useCallback((pose: PetPose | null) => {
@@ -56,7 +62,7 @@ export function CursorDemo(props: CursorProps) {
     if (pose?.action !== previous?.action) setLive(pose?.action ?? null);
   }, [onDirection]);
 
-  return <CooperProvider enabled={!paused} mode={mode} size={size} bones={bones} audio={audio} onPose={onPose}>
+  return <CooperProvider mode={mode} size={size} bones={bones} audio={audio} onPose={onPose}>
     <CursorControls {...props} live={live} />
   </CooperProvider>;
 }

@@ -398,12 +398,17 @@ try {
   assert.notEqual(await page.$eval('.share-icon-btn', node => getComputedStyle(node).cursor), 'none');
   await page.waitForSelector('.cooper-cursor:not([hidden])');
   await click('Export Cooper');
-  assert.equal(await page.$('.cooper-cursor'), null);
+  await page.waitForSelector('.demo-dialog-backdrop[open]');
+  await page.waitForSelector('.cooper-cursor:not([hidden])');
+  assert.equal(await page.$eval('.cooper-cursor', node =>
+    typeof node.showPopover !== 'function' || node.matches(':popover-open')), true);
   await page.click('.share-code-view', { button: 'right' });
+  await page.waitForSelector('.cooper-cursor[hidden]');
   assert.deepEqual(await menuResults(), [false], 'Export code should retain its native menu');
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
     /<CooperProvider mode="beside" size=\{148\} bones>/);
   await page.click('[data-share-mode="javascript"]');
+  await page.waitForSelector('.cooper-cursor:not([hidden])');
   assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 148, bones: true/);
   await page.click('[data-share-mode="png"]');
   await page.waitForSelector('.cooper-export-pose canvas[data-direction="2"]', { timeout: 3000 });

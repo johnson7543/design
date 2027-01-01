@@ -107,7 +107,7 @@ Click to bat a ball, drag and release to throw, or focus a ball and use
 the arrow keys. The component accepts `paused` and `reducedMotion`. It is
 optional and the provider never inserts it automatically.
 
-Cooper covers the current document, including controls rendered through portals. Touch and pen input, forced colors, form fields, editable content, native dialogs, embedded frames, specialized CSS cursors and dedicated Cooper playgrounds retain their own behavior. Add `data-cooper-cursor="native"` to any element to opt its subtree out. The app's cursor is restored when the provider unmounts.
+Cooper covers the current document, including portals, native `<dialog>` modals and `[popover]` overlays (using the browser Top Layer via `popover="manual"` where supported, and yielding cleanly on older browsers). Touch and pen input, forced colors, form fields, editable content, embedded frames, specialized CSS cursors and dedicated Cooper playgrounds retain their own behavior. Add `data-cooper-cursor="native"` to any element or dialog to opt its subtree out. The app's cursor is restored when the provider unmounts.
 
 For plain JavaScript, call `const cursor = mountCooperCursor({ mode: "beside", size: 144 })` from the standalone `cooper.js` download after the body exists. Switch with `cursor.configure({ mode: "replace" })`. This preserves the other options. The controller also supports `command` and `destroy`.
 

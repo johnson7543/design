@@ -106,7 +106,7 @@ cat and filmstrip stay visible when scrolling to the compass.
 | Component | Contract |
 | --- | --- |
 | [React components](../../packages/cooper/src/Cooper.tsx) | The interactive canvas fills the host width and defaults to 360 px tall. Standalone animation uses a 20 by 19 cell. Both allow host sizing and preserve a transparent backdrop. Keep the Spring stage, controls and dialog in the demo. |
-| [App cursor](../../packages/cooper/src/cursor.ts) | Mount a single fixed, transparent canvas outside the app layout. In Replace mode let Cooper follow the gold point and strike it with the selected paw. Keep the point at the exact mouse coordinates and enlarge it over links and buttons. Beside mode leaves room for the native pointer. Keep Cooper in view near the viewport edges. |
+| [App cursor](../../packages/cooper/src/cursor.ts) | Mount a single fixed, transparent canvas outside the app layout and promote it into the browser Top Layer (`popover="manual"`) when supported so Cooper renders above native `<dialog>` modals and `[popover]` overlays. In Replace mode let Cooper follow the gold point and strike it with the selected paw. Keep the point at the exact mouse coordinates and enlarge it over links and buttons. Beside mode leaves room for the native pointer. Keep Cooper in view near the viewport edges. |
 | [Playground](../../src/cooper/Playground.tsx) | Play the chosen action in place. Mouse movement, clicks on the stage and touch drags leave the selection alone. Keep the action and direction when switching views. Animate thumbnails on hover or keyboard focus. |
 | [Drawing](../../packages/cooper/src/canvas/draw.ts) | Compute poses from time, project at 22 degrees and draw the merged silhouette, depth-tested creases, facial features and action effects. Scale the backing buffer with device pixel ratio. |
 | [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both views. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
@@ -207,8 +207,10 @@ Keep touch, pen, forced colors and reduced motion on the system pointer.
 An explicit `data-cooper-cursor="native"` also preserves the host pointer.
 Keep Cooper in place (without the gold point) when the pointer leaves the
 browser or the window blurs so he stays and rests where you left him instead of
-jumping back. Hide the overlay on Tab and hidden document. Disable it
-during Export. Clean up cursor styling, animation and listeners on unmount.
+jumping back. Hide the overlay on Tab and hidden document. Keep the live cursor
+active in the Top Layer over the Export dialog (yielding automatically over the
+`cursor: text` code view) while freezing the background stage. Clean up cursor
+styling, animation and listeners on unmount.
 
 In Playground, play the selected action with the chosen direction. Walk
 and Run animate in place. Selecting an action again replays it. Looping

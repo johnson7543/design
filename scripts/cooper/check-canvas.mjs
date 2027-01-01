@@ -514,6 +514,48 @@ try {
     if (overlay.hidden || !centerAlpha() || !document.querySelector('[data-cooper-cursor-active]')) {
       throw Error('Cooper did not restore the cursor point on re-entry');
     }
+    // Verify browser Top Layer support above native <dialog>.showModal() and [popover] overlays.
+    if (typeof overlay.showPopover === 'function') {
+      const dialog = document.createElement('dialog');
+      dialog.style.cssText = 'width:240px;height:140px;background:#fff;border:0;padding:16px';
+      const modalBtn = document.createElement('button');
+      modalBtn.textContent = 'Modal action';
+      const modalInput = document.createElement('input');
+      dialog.append(modalBtn, modalInput);
+      document.body.append(dialog);
+      dialog.showModal();
+      await frame();
+      const btnRect = modalBtn.getBoundingClientRect();
+      const mx = Math.round(btnRect.left + btnRect.width / 2);
+      const my = Math.round(btnRect.top + btnRect.height / 2);
+      modalBtn.dispatchEvent(new PointerEvent('pointermove', { ...mouse, bubbles: true, clientX: mx, clientY: my }));
+      await frame();
+      const modalBounds = overlay.getBoundingClientRect();
+      if (overlay.hidden || !overlay.matches(':popover-open') ||
+          Math.abs(modalBounds.x + modalBounds.width / 2 - mx) > 1 ||
+          Math.abs(modalBounds.y + modalBounds.height / 2 - my) > 1) {
+        throw Error('Cooper did not stay active in the Top Layer over a native <dialog>.showModal()');
+      }
+      modalInput.dispatchEvent(new PointerEvent('pointermove', { ...mouse, bubbles: true, clientX: mx, clientY: my }));
+      await frame();
+      if (!overlay.hidden || overlay.matches(':popover-open')) {
+        throw Error('Cooper did not yield to an <input> inside a native <dialog>');
+      }
+      dialog.close();
+      dialog.remove();
+      const pop = document.createElement('div');
+      pop.popover = 'manual';
+      pop.style.cssText = 'position:fixed;inset:80px auto auto 80px;width:160px;height:80px;background:#fff';
+      document.body.append(pop);
+      pop.showPopover();
+      pop.dispatchEvent(new PointerEvent('pointermove', { ...mouse, bubbles: true, clientX: 140, clientY: 110 }));
+      await frame();
+      if (overlay.hidden || !overlay.matches(':popover-open')) {
+        throw Error('Cooper did not stay active in the Top Layer over a [popover]');
+      }
+      pop.hidePopover();
+      pop.remove();
+    }
     document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
     document.body.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', clientX: 636, clientY: 476 }));
     if (!overlay.hidden || mirrored !== null || document.querySelector('[data-cooper-cursor-active]')) throw Error('Touch kept a mouse cursor');
