@@ -38,7 +38,7 @@ try {
     for (const api of [esm, cjs]) {
       assert.equal(Object.keys(api.actions).length,16);
       assert.deepEqual([api.minCursorSize, api.defaultCursorSize, api.maxCursorSize], [32, 144, 256]);
-      for (const fn of [api.mountCooperAnimation, api.drawCooperStrip, api.useCooperReducedMotion]) {
+      for (const fn of [api.mountCooperAnimation, api.mountCooperWatcher, api.drawCooperStrip, api.useCooperReducedMotion]) {
         assert.equal(typeof fn, 'function');
       }
       assert.equal(typeof api.useCooper, 'function');

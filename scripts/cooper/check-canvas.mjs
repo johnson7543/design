@@ -13,7 +13,7 @@ try {
   await page.setViewport({ width: 640, height: 480, deviceScaleFactor: 2 });
   const result = await page.evaluate(async code => {
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, cocoa, mountCooper, mountCooperAnimation, mountCooperCursor } = await import(url);
+    const { drawCooper, actions, sampleTime, samplePose, solve, blendPose, cocoa, mountCooper, mountCooperAnimation, mountCooperCursor, mountCooperWatcher } = await import(url);
     URL.revokeObjectURL(url);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -179,6 +179,35 @@ try {
     if (finished || lastFrame !== 0) throw Error('Action switch kept the previous timeline');
     animation.destroy();
     if (bare.width !== 300 || bare.style.width) throw Error('Animation size was not restored');
+    // Verify standalone mountCooperWatcher tracks the pointer across the page and restores canvas size.
+    const watcher = mountCooperWatcher(bare);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (bare.clientWidth !== 300 || bare.width !== 600) throw Error('Watcher canvas resized repeatedly');
+    const eyeCenter = () => {
+      const { width, height } = bare;
+      const pixels = bare.getContext('2d').getImageData(0, 0, width, height).data;
+      let count = 0, sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 180 && pixels[i+1] > 110 && pixels[i+2] < 90 && pixels[i+3] > 160) {
+          sum += (i/4 % width) - width/2;
+          count++;
+        }
+      }
+      return count > 10 ? sum / count / width : 0;
+    };
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 620, clientY: 200 }));
+    for (let i = 0; i < 24 && eyeCenter() <= .025; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    if (eyeCenter() <= .025) throw Error('Standalone watcher did not track pointer right: ' + eyeCenter());
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 0, clientY: 200 }));
+    for (let i = 0; i < 28 && eyeCenter() >= -.02; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    if (eyeCenter() >= -.02) throw Error('Standalone watcher did not track pointer left: ' + eyeCenter());
+    watcher.configure({ paused: true, bones: true, shadow: false });
+    const pausedSnapshot = bare.toDataURL();
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 620, clientY: 200 }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (bare.toDataURL() !== pausedSnapshot) throw Error('Paused watcher kept moving');
+    watcher.destroy();
+    if (bare.width !== 300 || bare.style.width) throw Error('Watcher size was not restored');
     bare.remove();
     let mirrored;
     const cursor = mountCooperCursor({ size: 64, audio, onPose: pose => { mirrored = pose; } });

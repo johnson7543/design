@@ -96,9 +96,19 @@ export function CursorSettings() {
 }
 ```
 
-`CooperWatcher` follows the pointer with its head and shoulders. It accepts
-`coat`, `bones`, `paused`, `reducedMotion` and canvas attributes. Use
-`useCooperReducedMotion()` to respect the same preference in custom controls.
+`CooperWatcher` is the seated cat that follows the pointer across the entire page with its eyes, head and shoulders—just like the large center Cooper in the demo. It works standalone (with or without `CooperProvider`), injects its own styles, and accepts `coat`, `bones`, `shadow` (defaults to `true`), `paused`, `reducedMotion` and standard canvas attributes.
+
+```tsx
+import { CooperWatcher } from '@johnson7543/cooper';
+
+export function HeroCat() {
+  return <CooperWatcher style={{ width: 320 }} />;
+}
+```
+
+For plain JavaScript, mount the same pointer-watching cat onto any canvas with `mountCooperWatcher(canvas, { coat, bones, shadow })` from `cooper.js`. Its controller exposes `configure` and `destroy`.
+
+Use `useCooperReducedMotion()` to respect the same preference in custom controls.
 
 To try the cursor on real draggable targets, render `<CooperYarnBalls />`
 inside a positioned container with room to play. The three yarn buttons

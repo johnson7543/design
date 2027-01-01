@@ -1,6 +1,6 @@
 export { Cooper, CooperAnimation, CooperProvider } from './Cooper.js';
 export { CooperYarnBalls } from './CooperYarnBalls.js';
-export { CooperWatcher } from './CooperWatcher.js';
+export { CooperWatcher, type CooperWatcherProps } from './CooperWatcher.js';
 export { useCooper, useCooperReducedMotion, type CooperCursorControls } from './useCooper.js';
 export type { CooperProps, CooperHandle, CooperAnimationProps, CooperCoat,
   CooperProviderProps } from './Cooper.js';
