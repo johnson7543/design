@@ -37,7 +37,8 @@ function visibility(p: Pose, u: number, v: number) {
 }
 
 function eye(ctx: Pen, p: Pose, side: number, coat: Coat) {
-  const u = spec.eyeAz*side, v = spec.eyeEl;
+  const u = spec.eyeAz*side + clamp(p.lookX ?? 0, -1, 1)*.11;
+  const v = spec.eyeEl + clamp(p.lookY ?? 0, -1, 1)*.08;
   const alpha = visibility(p,u,v);
   if (!alpha) return;
   const [rx,ry,rz] = spec.skull;

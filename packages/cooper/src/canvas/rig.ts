@@ -144,7 +144,7 @@ export function solve(p: PetPose, elevation = spec.elevation) {
     if (tangent[1] < 0) tangent[1] *= smooth(knot[1], radius, radius+.15);
     knot = add(knot, scale(unit(tangent), segment));
   }
-  return { ...p.eyes, action: p.action, t: p.t, yaw: p.root.yaw, mouth: p.mouth,
+  return { ...p.eyes, action: p.action, t: p.t, yaw: p.root.yaw, mouth: p.mouth, spinner: p.spinner,
     rest: p.rest, sit: p.sit, breath: p.breath, face, head, headAxes: headAxes.map(project),
     body, ears, legs, grip, tail, ground: onFloor(between(hip, chest, .5)), altitude: (hip[1]+chest[1])/2 };
 }

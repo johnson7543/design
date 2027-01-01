@@ -56,9 +56,22 @@ function heldStretchTime(seconds: number) {
 // Walk with four separate footfalls. In a bound the hind pair pushes off
 // first, the forepaws land, then all four legs fold under the belly.
 const gaits = {
-  walk: { stride: .625, stance: .59 },
-  run: { stride: .57, stance: .27 },
+  walk: { stride: .625, stance: .59, ease: 2.4, rate: 3.5, frontMid: .76, backMid: -.70 },
+  run:  { stride: .57,  stance: .27, ease: 2.9, rate: 4.6, frontMid: .87, backMid: -.69 },
 };
+
+export function gaitStride(gait: keyof typeof gaits) {
+  const { stride, stance } = gaits[gait];
+  return 2 * stride / stance;
+}
+
+// Normalized [0..1] progress across Cooper's two airborne run flight phases, or -1 on ground.
+export function runAirPhase(t: number) {
+  const p = ((t % 1) + 1) % 1;
+  if (p > .34 && p < .43) return (p - .34) / .09;
+  if (p > .78) return (p - .78) / .22;
+  return -1;
+}
 
 export function strideDuration(gait: keyof typeof gaits, distance: number) {
   const { stride, stance } = gaits[gait];
@@ -67,8 +80,8 @@ export function strideDuration(gait: keyof typeof gaits, distance: number) {
 
 // Pointer events can arrive in bursts. Keep the feet in phase with the travelled
 // distance, limiting very fast drags to the same cadence as a free run.
-export const maxWalkRate = 3.5*actions.walk.duration;
-export const maxRunRate = 4.6*actions.run.duration;
+export const maxWalkRate = gaits.walk.rate * actions.walk.duration;
+export const maxRunRate = gaits.run.rate * actions.run.duration;
 
 export class DragStride {
   private pending = 0;
@@ -255,7 +268,9 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
   const pitch = -.22 + nod + rest*.27 + groundStretch*.16 + (carrying ? .15 : 0) - rear*.14 + .94*tuck;
   // The hips rise before the shoulders. Lengthen the spine at takeoff.
   const hips = gallop ? .14*cos(phase+.75) - .02 : carrying ? .75*bounce : bounce;
-  const shoulders = gallop ? .145*bound - .075 : carrying ? .45*bounce : bounce;
+  const shoulders = gallop ? .145*bound - .075
+    : action === 'walk' ? .054*sin(2*phase + .1)
+    : carrying ? .45*bounce : bounce;
   const extension = gallop ? .17*bound - .01 : 0;
   const pelvis: Vec = [sway, 1.16 + hips + .026*breath - .45*sit - .49*rest + .18*groundStretch + (carrying ? .19 : 0),
     -.65 + .37*sit + .27*rest + .19*tuck + .095*rear - extension - .12*groundStretch - (carrying ? .21 : 0)];
@@ -322,7 +337,8 @@ function buildPose(action: Action, direction: number, time: number, carrying: bo
       lift: -.12*tuck - .34*fall*sin(roll)**2 },
     pelvis, chest, head: { pos: head, pitch, yaw: look + .82*nest,
       roll: tilt - .25*nest + (carrying ? (moving ? .035 : .02)*sin(phase) : 0) },
-    legs, ears, eyes: { closed, happy, dizzy }, mouth,
+    legs, ears, eyes: { closed, happy, dizzy, lookX: 0, lookY: 0 }, mouth,
+    spinner: undefined as { alpha: number; phase: number } | undefined,
     tail: { phase: phase - .38*rear, lift: tailLift,
       ...(gallop ? { trail: 1 } : groundStretch > .05 ? { trail: .3*groundStretch } : {}),
       ...(carrying ? { hook: .22 } : {}),
@@ -392,6 +408,71 @@ export function overlaySwatPose(
   };
 }
 
+// Layer a meow expression and speech balloon over idle, walk, or run so Cooper
+// can vocalize without interrupting movement (matching Cat Cursor's scream overlay).
+export function overlayMeowPose(base: PetPose, time: number, moving: number): PetPose {
+  const direction = base.root.yaw * 4 / PI;
+  const full = samplePose('meow', direction, time);
+  const p = clamp(moving);
+  if (p < .005) return full;
+  const rest = samplePose('meow', direction, 0);
+  const addVec = (b: Vec, h: Vec, r: Vec, w: number): Vec => [
+    b[0] + (h[0] - r[0]) * w,
+    b[1] + (h[1] - r[1]) * w,
+    b[2] + (h[2] - r[2]) * w,
+  ];
+  const mouth = Math.max(base.mouth, full.mouth * (1 + .06 * sin(time * 41)));
+  const headW = 1 - .25 * p;
+  const chestW = 1 - .5 * p;
+  return {
+    ...base,
+    action: 'meow',
+    t: full.t,
+    mouth,
+    chest: addVec(base.chest, full.chest, rest.chest, chestW),
+    head: {
+      pos: addVec(base.head.pos, full.head.pos, rest.head.pos, headW),
+      pitch: base.head.pitch + (full.head.pitch - rest.head.pitch) * headW,
+      yaw: base.head.yaw + (full.head.yaw - rest.head.yaw) * headW,
+      roll: base.head.roll + (full.head.roll - rest.head.roll) * headW + .025 * full.mouth * sin(time * 53),
+    },
+    ears: base.ears.map((ear, i) => ({
+      pitch: ear.pitch + (full.ears[i].pitch - rest.ears[i].pitch) * headW,
+      splay: ear.splay + (full.ears[i].splay - rest.ears[i].splay) * headW,
+    })),
+    eyes: {
+      ...base.eyes,
+      closed: Math.max(base.eyes.closed, full.eyes.closed),
+      happy: Math.max(base.eyes.happy, full.eyes.happy),
+    },
+    tail: {
+      ...base.tail,
+      lift: base.tail.lift + (full.tail.lift - rest.tail.lift) * headW,
+    },
+  };
+}
+
+// Pick the incoming walk/run phase whose 4 paw positions best match the current feet (CatController FA).
+export function matchGaitPhase(gait: 'walk' | 'run', current: PetPose | undefined, fallbackTime: number) {
+  if (!current) return startTime('idle', gait, fallbackTime);
+  const dur = actions[gait].duration;
+  let best = 0, bestErr = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const sample = samplePose(gait, 0, i / 24 * dur);
+    let err = 0;
+    for (let k = 0; k < 4; k++) {
+      const dz = current.legs[k].target[2] - sample.legs[k].target[2];
+      const dy = current.legs[k].target[1] - sample.legs[k].target[1];
+      err += dz * dz + 2 * dy * dy;
+    }
+    if (err < bestErr) {
+      bestErr = err;
+      best = i / 24;
+    }
+  }
+  return best * dur;
+}
+
 // Blend targets before solving IK. This keeps paws connected through direction and gait changes.
 export function blendPose(a: PetPose, b: PetPose, t: number): PetPose {
   const m = (x: number, y: number) => mix(x, y, t);
@@ -407,7 +488,8 @@ export function blendPose(a: PetPose, b: PetPose, t: number): PetPose {
     head: { ...rotate(a.head, b.head), pos: between(a.head.pos, b.head.pos, t) },
     legs: b.legs.map((leg, i) => ({ target: between(a.legs[i].target, leg.target, t), curl: m(a.legs[i].curl, leg.curl) })),
     ears: b.ears.map((ear, i) => ({ pitch: angle(a.ears[i].pitch, ear.pitch), splay: angle(a.ears[i].splay, ear.splay) })),
-    eyes: { closed: m(a.eyes.closed, b.eyes.closed), happy: m(a.eyes.happy, b.eyes.happy), dizzy: m(a.eyes.dizzy, b.eyes.dizzy) },
+    eyes: { closed: m(a.eyes.closed, b.eyes.closed), happy: m(a.eyes.happy, b.eyes.happy), dizzy: m(a.eyes.dizzy, b.eyes.dizzy),
+      lookX: m(a.eyes.lookX ?? 0, b.eyes.lookX ?? 0), lookY: m(a.eyes.lookY ?? 0, b.eyes.lookY ?? 0) },
     mouth: m(a.mouth, b.mouth),
     tail: { phase: angle(a.tail.phase, b.tail.phase), lift: angle(a.tail.lift, b.tail.lift),
       trail: m(a.tail.trail ?? 0, b.tail.trail ?? 0), hook: m(a.tail.hook ?? 1, b.tail.hook ?? 1),
@@ -572,7 +654,12 @@ export class MotionPhysics {
   private ax = 0; private az = 0;
   private tailX = 0; private tailV = 0;
   private lookYaw = 0;
+  private eyeX = 0; private eyeY = 0;
   private weight = 1;
+  private feet: Array<{
+    x: number; z: number; rx: number; rz: number; h: number; down: boolean;
+    step: { u: number; dur: number; x: number; z: number; tx?: number; tz?: number; h: number } | null;
+  } | null> = [null, null, null, null];
 
   reset(yaw = this.yaw) {
     this.yaw = this.targetYaw = wrapAngle(yaw);
@@ -586,8 +673,14 @@ export class MotionPhysics {
     this.dashing = false;
     this.hist.length = 0;
     this.vx = this.vz = this.tx = this.tz = this.ax = this.az = 0;
-    this.tailX = this.tailV = this.lookYaw = 0;
+    this.tailX = this.tailV = this.lookYaw = this.eyeX = this.eyeY = 0;
     this.weight = 1;
+    this.feet.fill(null);
+  }
+
+  /** Clear world-space foot pins (e.g., on teleport or anchor jump). */
+  resetFeet() {
+    this.feet.fill(null);
   }
 
   snap(yaw: number) {
@@ -799,17 +892,205 @@ export class MotionPhysics {
     return { forward, lateral, speed: this.bodySpeed, mag };
   }
 
-  /** True when heading, pursuit position, and secondary springs are all at rest. */
+  /** True when heading, pursuit position, foot steps, and secondary springs are all at rest. */
   settled(targetX: number, targetZ: number, leash: number) {
     if (!this.positioned) return true;
     const ex = targetX - leash * sin(this.yaw) - this.posX;
     const ez = targetZ - leash * cos(this.yaw) - this.posZ;
-    return Math.abs(this.yawVel) < .02 && this.bodySpeed < .05
-      && Math.hypot(ex, ez) < .02 && Math.abs(this.tailX) < .01 && Math.abs(this.lookYaw) < .01;
+    const stepping = this.feet.some(f => f && (f.step !== null || Math.hypot(f.rx, f.rz) > .02));
+    return !stepping && Math.abs(this.yawVel) < .02 && this.bodySpeed < .05
+      && Math.hypot(ex, ez) < .02 && Math.abs(this.tailX) < .01
+      && Math.abs(this.lookYaw) < .01 && Math.abs(this.eyeX) < .02 && Math.abs(this.eyeY) < .02;
   }
 
-  /** Apply CatController-style secondary inertia (lean, bank, tail swish, look-ahead). */
-  applySecondary(pose: PetPose, dt: number, velX: number, velZ: number, targetYaw: number, activeWeight: number): PetPose {
+  /**
+   * World-space foot pinning & alternating step-in-place (CatController Xq).
+   * Prevents grounded paws from sliding while turning in place, slowing down, or resting.
+   */
+  lockFeet(
+    pose: PetPose,
+    dt: number,
+    clip: Action,
+    gait: 'idle' | 'walk' | 'run',
+    excludeLegs: number[],
+    airLift: number,
+    overdrive: number,
+  ): PetPose {
+    const yaw = pose.root.yaw;
+    const c = cos(yaw), s = sin(yaw);
+    const allowPin = clip === 'idle' || clip === 'walk' || clip === 'run' || clip === 'sit' || clip === 'loading';
+    const lifted = airLift > .055 || !allowPin;
+    const almostStill = this.bodySpeed < .63 && Math.abs(this.yawVel) < .6;
+    const stepDur = clamp(.17 - (Math.hypot(this.bodyVx, this.bodyVz * .8) + Math.abs(this.yawVel) * .9) * .0044, .09, .17);
+    const pending: Array<{ err: number; i: number }> = [];
+    const activeSteps = this.feet.filter(f => f?.step).length;
+    const base: Array<{ bx: number; bz: number; curl: number }> = [];
+
+    for (let i = 0; i < 4; i++) {
+      const leg = pose.legs[i];
+      const bx = this.posX + leg.target[0] * c + leg.target[2] * s;
+      const bz = this.posZ - leg.target[0] * s + leg.target[2] * c;
+      let f = this.feet[i];
+      if (!f) f = this.feet[i] = { x: bx, z: bz, rx: 0, rz: 0, h: 0, down: true, step: null };
+      let curl = leg.curl;
+      const airbornePose = leg.target[1] > .275;
+      if (lifted || airbornePose || excludeLegs.includes(i)) {
+        f.step = null;
+        f.down = false;
+        const decay = Math.exp(-dt / (excludeLegs.includes(i) ? .03 : lifted ? .05 : .04));
+        f.rx *= decay;
+        f.rz *= decay;
+        f.h *= decay;
+      } else if (f.step) {
+        const st = f.step;
+        st.u = Math.min(1, st.u + dt / st.dur);
+        const u = smooth(st.u, 0, 1);
+        const leadMix = st.tx === undefined ? 1 : 1 - smooth(st.u, .35, .7);
+        const leadX = bx + clamp(this.bodyVx * st.dur * .6, -.63, .63);
+        const leadZ = bz + clamp(this.bodyVz * st.dur * .6, -.63, .63);
+        st.tx = st.tx === undefined ? leadX : mix(st.tx, leadX, leadMix);
+        st.tz = st.tz === undefined ? leadZ : mix(st.tz, leadZ, leadMix);
+        f.rx = mix(st.x, st.tx, u) - bx;
+        f.rz = mix(st.z, st.tz, u) - bz;
+        f.h = st.h * sin(PI * st.u);
+        curl = Math.max(curl, .5 * sin(PI * st.u));
+        if (st.u >= 1) {
+          f.step = null;
+          f.down = true;
+          f.h = 0;
+        }
+      } else {
+        if (f.down) {
+          f.rx = f.x - bx;
+          f.rz = f.z - bz;
+        } else {
+          f.down = true;
+        }
+        f.h *= Math.exp(-dt / .03);
+        if (overdrive > 0 && gait !== 'idle') {
+          const decay = Math.exp(-dt / .05 * overdrive);
+          f.rx *= decay;
+          f.rz *= decay;
+        }
+        pending.push({ err: Math.hypot(f.rx, f.rz * .8), i });
+      }
+      base.push({ bx, bz, curl });
+    }
+
+    pending.sort((a, b) => b.err - a.err);
+    const pair = [2, 3, 0, 1];
+    const stepAt = almostStill && gait === 'idle' ? .10 : .404;
+    const stepMax = .764 * (gait === 'run' ? 1.4 : 1);
+    let stepping = activeSteps;
+    for (const { err, i } of pending) {
+      const f = this.feet[i]!;
+      const partnerStepping = !!this.feet[pair[i]]?.step;
+      if (err > stepMax || (err > stepAt && stepping < 2 && !partnerStepping)) {
+        f.step = { u: 0, dur: err > stepMax ? stepDur * .75 : stepDur, x: f.x, z: f.z, h: clamp(.135 + err * .35, .135, .40) };
+        stepping++;
+      }
+    }
+
+    const legs = pose.legs.map((leg, i) => {
+      const f = this.feet[i]!;
+      const { bx, bz, curl } = base[i];
+      const wx = bx + f.rx;
+      const wz = bz + f.rz;
+      f.x = wx;
+      f.z = wz;
+      const dx = wx - this.posX, dz = wz - this.posZ;
+      return {
+        target: [dx * c - dz * s, leg.target[1] + f.h, dx * s + dz * c] as Vec,
+        curl,
+      };
+    });
+    return { ...pose, legs };
+  }
+
+  /** Apply dynamic stride stretch, faster-running overdrive posture, and airborne leap lift. */
+  applyLocomotionSpeed(
+    pose: PetPose,
+    stretch: number,
+    overdrive: number,
+    extraLift: number,
+  ): PetPose {
+    const isWalk = pose.action === 'walk';
+    const isRun = pose.action === 'run';
+    if (stretch <= 1.001 && overdrive <= .005 && extraLift <= .001) return pose;
+    const legs = (isWalk || isRun) && stretch > 1.001
+      ? pose.legs.map((leg, i) => {
+          const mid = i % 2 === 0 ? gaits[isRun ? 'run' : 'walk'].frontMid : gaits[isRun ? 'run' : 'walk'].backMid;
+          return { ...leg, target: [leg.target[0], leg.target[1], mid + (leg.target[2] - mid) * stretch] as Vec };
+        })
+      : pose.legs;
+    const sprint = isRun ? overdrive : 0;
+    return {
+      ...pose,
+      root: extraLift > .001 ? { ...pose.root, lift: pose.root.lift + extraLift } : pose.root,
+      pelvis: sprint > .005 ? [pose.pelvis[0], pose.pelvis[1], pose.pelvis[2] - .06 * sprint] : pose.pelvis,
+      chest: sprint > .005 ? [pose.chest[0], pose.chest[1], pose.chest[2] + .07 * sprint] : pose.chest,
+      head: sprint > .005
+        ? { ...pose.head, pos: [pose.head.pos[0], pose.head.pos[1], pose.head.pos[2] + .08 * sprint] as Vec }
+        : pose.head,
+      ears: sprint > .005
+        ? pose.ears.map(ear => ({ ...ear, pitch: ear.pitch - .08 * sprint }))
+        : pose.ears,
+      legs,
+    };
+  }
+
+  /** Advance walk/run phase with CatController stride stretch and faster-running overdrive leaps. */
+  stepGait(
+    gait: 'walk' | 'run',
+    elapsed: number,
+    forward: number,
+    mag: number,
+    speed: number,
+    yaw: number,
+    dt: number,
+  ) {
+    const { ease, rate } = gaits[gait];
+    const stride = gaitStride(gait);
+    const maxStretch = mix(1.32, 1.8, cos(yaw) ** 4);
+    const stretch = clamp(speed / (stride * ease), 1, maxStretch);
+    const drive = Math.abs(forward) > .4 * mag ? forward
+      : gait === 'walk' ? Math.max(Math.abs(forward), Math.abs(this.yawVel) * .45)
+      : forward;
+    let cycPerSec = drive / (stride * stretch);
+    const maxCyc = rate * 1.02;
+    const overdrive = gait === 'run' ? smooth(Math.abs(cycPerSec) / maxCyc, 1, 1.25) : 0;
+    const phase = phaseAt(gait, elapsed);
+    let targetLift = 0;
+    if (gait === 'run' && overdrive > 0) {
+      const ratio = clamp(Math.abs(cycPerSec) / maxCyc, 1, 4);
+      const air = runAirPhase(phase);
+      const sign = Math.sign(cycPerSec) || 1;
+      cycPerSec = sign * (air >= 0
+        ? mix(maxCyc, 2.7, smooth(ratio, 1, 2))
+        : maxCyc * mix(1, 1.45, smooth(ratio, 1, 2)));
+      targetLift = air >= 0 ? sin(PI * air) * .40 * smooth(ratio, 1, 2.4) : 0;
+    } else {
+      cycPerSec = clamp(cycPerSec, -maxCyc, maxCyc);
+    }
+    if (gait === 'run' && Math.abs(cycPerSec) < 1.6) cycPerSec = cycPerSec < -.3 ? cycPerSec : 1.6;
+    const dur = actions[gait].duration;
+    const nextPhase = ((phase + cycPerSec * dt) % 1 + 1) % 1;
+    return { elapsed: nextPhase * dur, stretch, overdrive, targetLift };
+  }
+
+  /** Apply CatController-style secondary inertia (lean, bank, tail swish, head & eye gaze). */
+  applySecondary(
+    pose: PetPose,
+    dt: number,
+    velX: number,
+    velZ: number,
+    targetYaw: number,
+    activeWeight: number,
+    gazeX = 0,
+    gazeZ = 0,
+    leash = 1.45,
+    swatting = false,
+  ): PetPose {
     this.weight += (activeWeight - this.weight) * (1 - Math.exp(-dt / .09));
     const sub = dt / 4;
     for (let i = 0; i < 4; i++) {
@@ -823,11 +1104,23 @@ export class MotionPhysics {
       this.tailX += this.tailV * sub;
     }
     const w = this.weight;
+    const dx = gazeX - this.posX, dz = gazeZ - this.posZ;
+    const dist = Math.hypot(dx, dz);
     const speedMag = Math.hypot(velX, velZ);
-    const lookTarget = w > .5 && speedMag > 1.2
-      ? clamp(wrapAngle(targetYaw - this.yaw), -.75, .75) * .72
-      : 0;
-    this.lookYaw += (lookTarget - this.lookYaw) * (1 - Math.exp(-dt / .055));
+    let headGoal = 0, exGoal = 0, eyGoal = 0;
+    if (w > .5 && dist > .5 * leash) {
+      const rel = wrapAngle(Math.atan2(dx, dz) - this.yaw);
+      headGoal = clamp(rel, -.85, .85) * (Math.abs(rel) > 2.6 ? .3 : 1) * .72;
+      exGoal = clamp(rel * 1.4, -1, 1);
+      eyGoal = -clamp((leash - dist) / Math.max(leash, .5), 0, .6) - (swatting ? .35 : 0);
+    } else if (w > .5 && speedMag > 1.2) {
+      headGoal = clamp(wrapAngle(targetYaw - this.yaw), -.75, .75) * .72;
+      exGoal = clamp(headGoal * 1.6, -1, 1);
+    }
+    const gazeFollow = 1 - Math.exp(-dt / .055);
+    this.lookYaw += (headGoal - this.lookYaw) * gazeFollow;
+    this.eyeX += (exGoal - this.eyeX) * gazeFollow;
+    this.eyeY += (eyGoal - this.eyeY) * gazeFollow;
     if (w < .005) return pose;
 
     const c = cos(this.yaw), s = sin(this.yaw);
@@ -851,6 +1144,11 @@ export class MotionPhysics {
         ...ear,
         pitch: ear.pitch + Math.max(0, -fwd) * .45,
       })),
+      eyes: {
+        ...pose.eyes,
+        lookX: clamp((pose.eyes.lookX ?? 0) + this.eyeX * w, -1, 1),
+        lookY: clamp((pose.eyes.lookY ?? 0) + this.eyeY * w, -1, 1),
+      },
       tail: {
         ...pose.tail,
         swish: (pose.tail.swish ?? 0) + swish,

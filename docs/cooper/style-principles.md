@@ -136,18 +136,27 @@ velocity lead-ahead aiming for corners, and reverse-arc U-turn steering.
 Steer heading with a critically damped second-order spring and 180° flip
 hysteresis so Cooper turns smoothly along a consistent arc without
 oscillating on reversals or staircase mouse jitter, and keep full display
-frame rate whenever Cooper is moving, turning, blending or settling. Layer
-subtle secondary inertia from Cooper's simulated body velocity (acceleration
-lean, turn banking, spring tail swish and look-ahead). Drive walk/run/idle
-hysteresis (with stop debounce and run-up delay) and stride phase from
-Cooper's actual ground and turning speed, keeping the stride in phase when
-switching between walking and running and blending pose transitions with C2
-quintic Hermite inertialization (with 1.6× slower tail decay). Quicken
-walking up to 3.5 strides per second and running up to 4.6 strides per second
-as Cooper covers more body lengths per second. Keep the Playground run at
-0.44 seconds per stride at 1×. Clamp Cooper smoothly at all four viewport
-edges without snapping. Left, right and middle clicks swat with the
-corresponding paws.
+frame rate whenever Cooper is moving, turning, blending or settling. Layer subtle secondary inertia from Cooper's simulated body velocity
+(acceleration lean, turn banking, spring tail swish, head look-ahead and
+independent eye-gaze tracking toward the pointer), and pin grounded paws in
+world space with alternating step-in-place catch-up so turning in place or
+stopping has no foot sliding. Drive walk/run/idle hysteresis (with stop
+debounce, 22-degree perspective speed normalization and run-up delay) and
+stride phase from Cooper's actual ground and turning speed, matching foot
+positions when switching between walking and running and blending pose
+transitions with C2 quintic Hermite inertialization (with 1.6× slower tail
+decay). Quicken walking up to 3.5 strides per second and running up to 4.6
+strides per second, dynamically stretching stride length up to 1.32× sideways
+and 1.8× front-to-back as speed builds. At high sprint speeds beyond the base
+run cadence, enter overdrive bounding: accelerate ground push-offs up to 1.45×,
+stretch airborne flight phases toward 2.7 cycles per second for hang-time, and
+lift Cooper higher off the ground while softening his shadow (with subtle hops
+on sharp high-speed turns and fast wakes). Keep the Playground run at 0.44
+seconds per stride at 1×. Clamp Cooper smoothly at all four viewport edges
+without snapping. Left, right and middle clicks swat with the corresponding
+paws and emit a brief hollow floor ring at impact in Replace mode. Layer
+`meow` and the forehead `loading` light over movement so Cooper can vocalize
+or show loading progress without halting his stride.
 
 On the cursor and interactive canvas, layer paw swats over `idle`, `walk` and
 `run` so Cooper keeps striding and turning along the shortest arc when you

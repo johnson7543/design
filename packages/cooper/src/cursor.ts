@@ -1,8 +1,8 @@
 import { drawPose } from './canvas/draw.js';
 import { origin, span as cellSpan } from './canvas/contours.js';
 import { ellipse, fill, gold, ink, paper, stroke } from './canvas/ink.js';
-import { actions, clamp, DragStride, maxRunRate, maxWalkRate, mix, MotionPhysics, overlaySwatPose, pawContact,
-  PoseInertializer, sampleDragPose, samplePose, smooth, startTime, strideDuration, type Action, type PetPose } from './canvas/motion.js';
+import { actions, clamp, DragStride, matchGaitPhase, mix, MotionPhysics, overlayMeowPose, overlaySwatPose, pawContact,
+  PoseInertializer, sampleDragPose, samplePose, smooth, startTime, type Action, type PetPose } from './canvas/motion.js';
 import { pawImpact, solve, type Coat } from './canvas/rig.js';
 import type { CooperAudio } from './audio.js';
 import { distance, isPaw, pawFor, rest, ShakeDetector, SwatQueue, wheelAmount, WheelRoll, type Point } from './gestures.js';
@@ -60,10 +60,10 @@ const dragDelay = 180;
 const stationaryDragDistance = 20;
 const replaceLeash = 1.45;
 const besideLeash = .28;
-const walkOnSpeed = 1;
-const walkOffSpeed = .45;
-const runOnSpeed = 14;
-const runOffSpeed = 9.5;
+const walkOnSpeed = .9;
+const walkOffSpeed = .4;
+const runOnSpeed = 8.3;
+const runOffSpeed = 5.85;
 type Press = Point & { time: number; moving: boolean; moved: boolean; target: Element };
 
 /** Attach one passive, mouse-only cursor to the current document. */
@@ -109,10 +109,16 @@ export function mountCooperCursor(options: CursorOptions = {}) {
   let outside = false;
   let raf = 0, previous = 0, lastMove = 0, lastPointerMove = 0, lastPaint = 0;
   let angle = 0, stopTime = 0, runCharge = 0, clickable = false;
+  let strideStretch = 1, runOverdrive = 0, leapLift = 0, wakeHop = 0;
+  let meowOverlay: { elapsed: number } | undefined;
+  let loadingRemaining = 0, spinAlpha = 0, spinPhase = 0;
+  const ripples: Array<{ x: number; y: number; t: number; both: boolean }> = [];
   let clip: Action = 'idle', elapsed = 0;
   let pose: PetPose | undefined;
   const resting = () => clip === 'sleep' || clip === 'lieDown';
-  const syncClip = () => { canvas.dataset.clip = swats.active?.action ?? clip; };
+  const syncClip = () => {
+    canvas.dataset.clip = meowOverlay ? 'meow' : swats.active?.action ?? clip;
+  };
 
   function chaseTarget() {
     const scale = size / cellSpan;
@@ -136,6 +142,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (target && !holding) {
       const { tx, tz, leash } = chaseTarget();
       physics.anchor(tx, tz, leash);
+      physics.resetFeet();
     }
   }
 
@@ -153,7 +160,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       : action === 'walk' || action === 'run' ? (clip === 'idle' ? .13 : .11)
       : .16;
     inertial.trigger(blendDur);
-    elapsed = startTime(clip, action, restart ? 0 : elapsed);
+    elapsed = !restart && !holding && (action === 'walk' || action === 'run') && free.has(clip)
+      ? matchGaitPhase(action, pose, elapsed)
+      : startTime(clip, action, restart ? 0 : elapsed);
     clip = action;
     syncClip();
   }
@@ -176,6 +185,38 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       syncClip();
       return;
     }
+    if (action === 'meow' && clip !== 'spinFall') {
+      wheel.reset();
+      if (resting() || clip === 'wake') {
+        angle = pose?.root.yaw ?? physics.yaw;
+        physics.snap(angle);
+        steerX = x;
+        steerY = y;
+        show('idle', true);
+      }
+      if (!meowOverlay) {
+        meowOverlay = { elapsed: 0 };
+        options.audio?.playAction('meow');
+        inertial.trigger(.08);
+      } else {
+        // Re-peak a repeated meow smoothly without restarting from zero.
+        meowOverlay.elapsed = Math.min(meowOverlay.elapsed, actions.meow.duration * .18);
+        options.audio?.playAction('meow');
+      }
+      syncClip();
+      return;
+    }
+    if (action === 'loading' && clip !== 'spinFall') {
+      meowOverlay = undefined;
+      loadingRemaining = 4;
+      if (clip === 'walk' || clip === 'run') {
+        syncClip();
+        return;
+      }
+    } else if (!free.has(action) || action === 'idle') {
+      loadingRemaining = 0;
+      meowOverlay = undefined;
+    }
     if (action === 'idle') swats.clear();
     else if (!free.has(action)) swats.reset();
     wheel.reset();
@@ -188,6 +229,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (!free.has(clip) || clip === 'sit') {
       const { tx, tz, leash } = chaseTarget();
       physics.anchor(tx, tz, leash);
+      physics.resetFeet();
       physics.clearHistory(x, y, now);
     }
     if (free.has(action)) lastMove = now;
@@ -200,6 +242,13 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     const duration = actions[clip].duration;
     if (holding) {
       holdBlend = Math.min(1, holdBlend + dt / .08);
+      strideStretch = 1;
+      runOverdrive = 0;
+      leapLift *= Math.exp(-dt / .03);
+      wakeHop = 0;
+      meowOverlay = undefined;
+      loadingRemaining = 0;
+      spinAlpha *= Math.exp(-dt / .06);
       if (still > .13) {
         dragTrail = { x, y };
         show('stretch');
@@ -209,20 +258,43 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       return;
     }
 
+    if (loadingRemaining > 0) {
+      loadingRemaining = Math.max(0, loadingRemaining - dt);
+      if (loadingRemaining === 0) syncClip();
+    }
+    const spinTarget = loadingRemaining > 0 || clip === 'loading' ? 1 : 0;
+    spinAlpha += (spinTarget - spinAlpha) * (1 - Math.exp(-dt / .06));
+    if (spinAlpha < .004) { spinAlpha = 0; spinPhase = 0; }
+    else spinPhase = (spinPhase + dt / actions.loading.duration) % 1;
+
+    if (meowOverlay) {
+      meowOverlay.elapsed += dt;
+      if (meowOverlay.elapsed >= actions.meow.duration || clip === 'spinFall') {
+        meowOverlay = undefined;
+        syncClip();
+      }
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      ripples[i].t += dt;
+      if (ripples[i].t >= .45) ripples.splice(i, 1);
+    }
+
     const { tx, tz, leash, scale } = chaseTarget();
     const ptrVel = physics.pointerVelocity(now);
     const activeLocomotion = clip === 'idle' || clip === 'walk' || clip === 'run';
     const move = physics.pursue(tx, tz, ptrVel.vx / scale, ptrVel.vy / scale, dt, leash, !activeLocomotion);
+    let targetLift = 0;
 
     if (activeLocomotion) {
-      const u = move.speed;
+      // Scale speed by 22-degree foreshortening so vertical and horizontal sweeps match.
+      const u = move.speed * Math.hypot(Math.sin(physics.yaw), Math.cos(physics.yaw) * .72);
       stopTime = u < walkOffSpeed ? stopTime + dt : 0;
       if (clip === 'run') {
         if (u < runOffSpeed) show(u < walkOnSpeed ? 'idle' : 'walk');
       } else if (clip === 'walk') {
         if (u > runOnSpeed) {
           runCharge += dt;
-          if (runCharge > .07 * (1 - smooth(u, 14, 22))) show('run');
+          if (runCharge > .07 * (1 - smooth(u, 8.5, 13))) show('run');
         } else {
           runCharge = 0;
           if (stopTime > .05) show('idle');
@@ -234,22 +306,28 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       if (u <= runOnSpeed) runCharge = 0;
 
       if (clip === 'walk' || clip === 'run') {
-        const forward = Math.abs(move.forward) > .35 * move.mag ? Math.abs(move.forward) : u * .65;
-        const stepSpeed = Math.max(forward, Math.abs(physics.yawVel) * .45);
-        const pace = strideDuration(clip, stepSpeed);
-        const maxRate = clip === 'run' ? maxRunRate : maxWalkRate;
-        elapsed += dt * clamp(pace, .55, maxRate);
+        const step = physics.stepGait(clip, elapsed, move.forward, move.mag, move.speed, physics.yaw, dt);
+        elapsed = step.elapsed;
+        strideStretch = step.stretch;
+        runOverdrive = step.overdrive;
+        targetLift = step.targetLift;
         lastMove = now;
       } else {
+        strideStretch = 1;
+        runOverdrive = 0;
         elapsed += dt;
       }
     } else {
       stopTime = runCharge = 0;
+      strideStretch = 1;
+      runOverdrive = 0;
       let rate = 1;
       if (clip === 'roll') rate = wheel.speed;
       else if (fastWake) rate = duration/.26;
       elapsed += dt*rate;
     }
+    leapLift += (targetLift - leapLift) * (1 - Math.exp(-dt / .03));
+    wakeHop = Math.max(0, wakeHop - dt / .3);
 
     if (free.has(clip)) {
       if (!swats.active && clip !== 'walk' && clip !== 'run') {
@@ -272,7 +350,13 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     }
     if (swats.active) {
       const step = swats.step(dt, clip === 'walk' || clip === 'run');
-      if (step.hit) options.audio?.play('paw');
+      if (step.hit) {
+        options.audio?.play('paw');
+        if (!beside && !outside && !press?.target.closest('[data-dragging]')) {
+          ripples.push({ x, y, t: 0, both: step.hit.action === 'pawBoth' });
+          if (ripples.length > 4) ripples.shift();
+        }
+      }
       if (step.chained) inertial.trigger(.07);
       if (step.finished && clip === 'idle') lastMove = now;
       syncClip();
@@ -327,7 +411,9 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       offsetY = clamp(clamp(rawY, marginTop - y, innerHeight - marginBottom - y), minOffY, maxOffY);
     }
 
-    const settled = !swatAction && !holding && !inertial.isActive
+    const settled = !swatAction && !meowOverlay && spinAlpha === 0 && !ripples.length
+      && !holding && !inertial.isActive
+      && leapLift < .002 && wakeHop === 0
       && (now - lastPointerMove > 150) && physics.settled(tx, tz, leash);
     const interval = settled && clip === 'sleep' ? 80 : settled && (clip === 'idle' || clip === 'sit') ? 50 : 0;
     if (interval && elapsed > .45 && now - lastPaint < interval) return;
@@ -335,16 +421,39 @@ export function mountCooperCursor(options: CursorOptions = {}) {
 
     const time = clip === 'roll' ? wheel.time(elapsed, actions.roll.duration) : elapsed;
     const direction = heading*4/Math.PI;
-    const baseSample = holding ? sampleDragPose(direction, elapsed, clip === 'run')
+    const rawBase = holding ? sampleDragPose(direction, elapsed, clip === 'run')
       : samplePose(clip, direction, time);
-    const sample = swatAction
+    const turnHop = !holding && (clip === 'idle' || clip === 'walk' || clip === 'run')
+      ? .20 * smooth(Math.abs(physics.yawVel), 9, 15) : 0;
+    const extraLift = holding ? 0 : leapLift + .49 * Math.sin(Math.PI * wakeHop) + turnHop;
+    const baseSample = holding ? rawBase : physics.applyLocomotionSpeed(rawBase, strideStretch, runOverdrive, extraLift);
+    const withSwat = swatAction
       ? overlaySwatPose(baseSample, swatAction, swats.elapsed, swats.moving, swats.chained)
       : baseSample;
+    const sample = meowOverlay
+      ? overlayMeowPose(withSwat, meowOverlay.elapsed, clip === 'walk' || clip === 'run' || !!swatAction ? 1 : 0)
+      : withSwat;
     const blended = inertial.apply(sample, heading, dt);
     const secondaryWeight = holding ? 0
       : clip === 'idle' || clip === 'walk' || clip === 'run' ? 1
       : clip === 'sit' || clip === 'loading' ? .25 : 0;
-    pose = physics.applySecondary(blended, dt, physics.bodyVx, physics.bodyVz, physics.targetYaw, secondaryWeight);
+    const ptrVel = physics.pointerVelocity(now);
+    const gazeX = tx + ptrVel.vx / scale * .12;
+    const gazeZ = tz + ptrVel.vy / scale * .12;
+    const withSecondary = physics.applySecondary(
+      blended, dt, physics.bodyVx, physics.bodyVz, physics.targetYaw,
+      secondaryWeight, gazeX, gazeZ, leash, !!swatAction,
+    );
+    const excludeLegs = swatAction === 'pawBoth' ? [0, 2]
+      : swatAction === 'pawLeft' ? [0]
+      : swatAction === 'pawRight' ? [2] : [];
+    const gaitState: 'idle' | 'walk' | 'run' = clip === 'walk' || clip === 'run' ? clip : 'idle';
+    const locked = holding
+      ? withSecondary
+      : physics.lockFeet(withSecondary, dt, clip, gaitState, excludeLegs, extraLift, runOverdrive);
+    pose = spinAlpha > .004
+      ? { ...locked, spinner: { alpha: Math.min(1, spinAlpha * 1.02), phase: spinPhase } }
+      : locked;
     const rig = solve(pose);
     const yarnBall = holding ? press?.target.closest('[data-dragging]') ?? null : null;
     if (holding) {
@@ -378,6 +487,20 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       );
     }
     ctx.clearRect(-extent, -extent, extent*2, extent*2);
+    if (!beside && ripples.length) {
+      const k = size / defaultCursorSize;
+      for (const r of ripples) {
+        const u = clamp(r.t / .45);
+        const radius = (8 + 26 * (1 - (1 - u) ** 3)) * k * (r.both ? 1.25 : 1);
+        const ring = ellipse(r.x - x, r.y - y, radius, radius * .3746);
+        ctx.save();
+        ctx.globalAlpha = 1 - u;
+        stroke(ctx, ring, paper, 2.2 * (1 - u) + .6);
+        ctx.globalAlpha = .28 * (1 - u);
+        stroke(ctx, ring, ink, 1.1 * (1 - u) + .4);
+        ctx.restore();
+      }
+    }
     drawPose(ctx, rig, { x: offsetX, y: offsetY, size, shadow: true, coat: options.coat, bones: options.bones });
     options.onPose?.(pose);
     if (beside || yarnBall || outside) return;
@@ -405,6 +528,11 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     holding = false;
     lastPointerMove = 0;
     stopTime = runCharge = 0;
+    strideStretch = 1;
+    runOverdrive = leapLift = wakeHop = 0;
+    meowOverlay = undefined;
+    loadingRemaining = spinAlpha = spinPhase = 0;
+    ripples.length = 0;
     pawBiasX = pawBiasY = 0;
     delete canvas.dataset.holding;
     if (!target) return;
@@ -468,6 +596,7 @@ export function mountCooperCursor(options: CursorOptions = {}) {
     if (!holding) return;
     holding = false;
     delete canvas.dataset.holding;
+    physics.resetFeet();
     steerX = x;
     steerY = y;
     command('idle');
@@ -517,9 +646,10 @@ export function mountCooperCursor(options: CursorOptions = {}) {
         steerY = y;
         const { tx, tz, leash } = chaseTarget();
         physics.anchor(tx, tz, leash + .9);
+        physics.resetFeet();
         shake.add({ x, y, time });
         lastMove = lastPointerMove = now;
-        if (resting()) { fastWake = true; command('wake'); }
+        if (resting()) { fastWake = true; wakeHop = 1; command('wake'); }
         else if (clip === 'sit' || clip === 'loading') show('idle');
       }
     }
@@ -576,7 +706,10 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       if (gesture && clip !== 'spinFall') command(gesture);
       else if (resting() || clip === 'wake') {
         if (resting()) command('wake');
-        if (nap && distance(nap, point) > 26) fastWake = true;
+        if (nap && distance(nap, point) > 26) {
+          if (!fastWake) wakeHop = 1;
+          fastWake = true;
+        }
       } else if (clip === 'sit' || clip === 'loading') {
         show('idle');
       }
@@ -666,7 +799,10 @@ export function mountCooperCursor(options: CursorOptions = {}) {
       options = { ...options, ...settings };
       const changed = beside !== (options.mode === 'beside');
       beside = options.mode === 'beside';
-      if (changed) target?.toggleAttribute('data-cooper-cursor-active', !beside && !outside);
+      if (changed) {
+        ripples.length = 0;
+        target?.toggleAttribute('data-cooper-cursor-active', !beside && !outside);
+      }
       resize();
       if (changed && target && !holding) {
         const { tx, tz, leash } = chaseTarget();

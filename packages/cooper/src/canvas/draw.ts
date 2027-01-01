@@ -50,12 +50,14 @@ function accents(ctx: Pen, p: Pose) {
       ctx.restore();
     }
   }
-  if (action === 'loading') {
+  const spinAlpha = p.spinner ? p.spinner.alpha : action === 'loading' ? 1 : 0;
+  if (spinAlpha > .01) {
     // Pin the light to the forehead so it follows each nod and head tilt.
+    const spinT = p.spinner ? p.spinner.phase : t;
     for (let i=0; i<10; i++) {
-      const a = tau*i/10 - t*tau*3;
+      const a = tau*i/10 - spinT*tau*3;
       const point = p.face(.223*sin(a), .4 + .15*cos(a), .595 - .11*cos(a));
-      const visible = smooth(point.depth-head.depth, .08, .32);
+      const visible = smooth(point.depth-head.depth, .08, .32) * spinAlpha;
       if (!visible) continue;
       ctx.save();
       ctx.globalAlpha *= visible*(1 - .075*i);
@@ -134,8 +136,11 @@ function shadows(ctx: Pen, p: Pose) {
     fill(ctx, ellipse(0, 0, 1), gradient);
     ctx.restore();
   }
-  shadow(p.ground.x+.068*p.altitude, p.ground.y, 1.16 + .18*p.altitude + .41*Math.abs(sin(p.yaw)), .4+.12*p.altitude, .22);
-  shadow(p.ground.x+.082*p.altitude, p.ground.y+.05, 1.72, .58, .08);
+  const air = smooth(p.altitude, 1.25, 2.05);
+  const scale = 1 - .14*air;
+  const fade = 1 - .32*air;
+  shadow(p.ground.x+.068*p.altitude, p.ground.y, (1.16 + .18*p.altitude + .41*Math.abs(sin(p.yaw)))*scale, (.4+.12*p.altitude)*scale, .22*fade);
+  shadow(p.ground.x+.082*p.altitude, p.ground.y+.05, 1.72*scale, .58*scale, .08*fade);
   for (const { ground, step } of p.legs) shadow(ground.x+step*.09, ground.y, .51+step*.22, .244+step*.11, .27/(1+step*5));
 }
 

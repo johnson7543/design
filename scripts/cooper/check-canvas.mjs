@@ -457,6 +457,36 @@ try {
     cursor.command('lieDown');
     for (let i=0; i<8 && mirrored.action !== 'lieDown'; i++) await frame();
     if (mirrored.action !== 'lieDown' || mirrored.t < .39) throw Error('A seated cat should lie down without standing first');
+    // Verify three-gear speed progression: walk -> run -> faster running (stretched stride + airborne overdrive lift).
+    cursor.configure({ mode: 'replace' });
+    let sx = 80, sy = 200;
+    document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: sx, clientY: sy }));
+    await waitForClip(overlay, 'idle');
+    await new Promise(resolve => setTimeout(resolve, 520));
+    let sawWalk = false;
+    for (let i = 0; i < 16; i++) {
+      sx += 2.5;
+      document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: sx, clientY: sy }));
+      await frame();
+      await frame();
+      if (overlay.dataset.clip === 'walk') sawWalk = true;
+    }
+    let sawRun = false, maxSprintLift = 0, maxLegSpan = 0;
+    for (let i = 0; i < 24; i++) {
+      sx += 18;
+      if (sx > 600) sx = 60;
+      document.body.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: sx, clientY: sy }));
+      await frame();
+      if (overlay.dataset.clip === 'run') {
+        sawRun = true;
+        maxSprintLift = Math.max(maxSprintLift, mirrored.root.lift);
+        maxLegSpan = Math.max(maxLegSpan, Math.abs(mirrored.legs[0].target[2] - mirrored.legs[1].target[2]));
+      }
+    }
+    // Base run pose front-to-back max leg span without stride stretch is ~2.70; overdrive stretches it and adds airborne lift.
+    if (!sawWalk || !sawRun || maxSprintLift < .06 || maxLegSpan < 2.95) {
+      throw Error('Speed progression failed: ' + JSON.stringify({ sawWalk, sawRun, maxSprintLift, maxLegSpan }));
+    }
     // Leaving the browser window or blurring should keep Cooper right in place (without the gold point)
     // instead of hiding him or making him jump back to the preview position.
     cursor.configure({ mode: 'replace' });
