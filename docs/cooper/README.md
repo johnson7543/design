@@ -12,6 +12,8 @@ timing. Cooper runs entirely from local code and bundled sound.
 | --- | --- | --- |
 | [Interface style principles](style-principles.md) | Active | Likeness, stage, gesture table, timing and inspection |
 | [Color mappings](color-mappings.md) | Active | Coats, facial details, bones, stage and controls |
+| [Release procedure](releasing.md) | Active | Package checks, reproducible packing, npm trusted publishing and website sync |
+| [Release notes](release-notes.md) | Draft | Version history and consumer upgrade notes |
 
 ## Use Cooper in React
 

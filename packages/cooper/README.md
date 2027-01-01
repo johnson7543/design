@@ -1,16 +1,30 @@
 # @johnson7543/cooper
 
-Cooper is an animated Canvas 2D cat for React 19. Use Cooper as the mouse cursor for your app, give the cat a playground with yarn, or play individual animations. The renderer, poses and sound effects are bundled locally.
+Cooper is an animated Canvas 2D cat for React 19. Use Cooper as the app-wide mouse cursor, mount the seated pointer-watching cat anywhere in your UI, give Cooper an interactive yarn playground, or play individual animations. The renderer, poses, scoped styles and sound effects are bundled locally with zero runtime dependencies.
+
+[Demo](https://design.johnson7543.com/cooper) ·
+[Source](https://github.com/johnson7543/design/tree/main/packages/cooper) ·
+[Issues](https://github.com/johnson7543/design/issues) ·
+[Release procedure](https://github.com/johnson7543/design/blob/main/docs/cooper/releasing.md)
 
 ## Install
 
-In the Design app, open Cooper, select Export and download `cooper.tgz`. In a React 19 app, run this command from the directory containing the download.
+Install the prerelease in an existing React 19 web application:
 
 ```sh
-npm install ./cooper.tgz
+npm install @johnson7543/cooper@next
 ```
 
-In the Design workspace, `npm run pack:cooper` writes that archive to `artifacts/cooper/dist/`. The workspace itself can import the package by name after building it.
+Your app provides React and React DOM (`^19.0.0`). Scoped styles are injected automatically; no separate CSS import is required.
+
+To test a local archive from the source repository or the demo's Export dialog:
+
+```sh
+npm run pack:cooper
+npm install ./artifacts/cooper/johnson7543-cooper-0.1.0-rc.1.tgz
+```
+
+The workspace also writes a stable offline copy to `artifacts/cooper/dist/cooper.tgz` for the demo's Export download.
 
 ## App-wide cursor
 
@@ -192,4 +206,10 @@ Use `actions.pawBoth.duration * pawContact` to time a sound or effect to the lan
 
 Available actions are `idle`, `walk`, `run`, `sit`, `lieDown`, `sleep`, `wake`, `pawLeft`, `pawRight`, `pawBoth`, `meow`, `loading`, `roll`, `purr360`, `spinFall` and `stretch`. The exported `actions` object contains timing and frame counts. For an existing Canvas loop, call `drawCooper(ctx, { action, direction, time })`.
 
-The package exports ES modules, CommonJS and TypeScript declarations. Server rendering produces the canvas markup. Browser interaction starts on mount.
+The package exports ES modules, CommonJS and TypeScript declarations, with React externalized. DOM-free imports and initial server rendering produce the canvas markup; browser interaction starts on mount. In frameworks that separate server and client components, render Cooper inside your client boundary.
+
+For maintainers, see the [Cooper documentation](https://github.com/johnson7543/design/blob/main/docs/cooper/README.md) and [release procedure](https://github.com/johnson7543/design/blob/main/docs/cooper/releasing.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
