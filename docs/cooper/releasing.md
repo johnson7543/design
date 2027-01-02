@@ -1,6 +1,6 @@
 # Releasing Cooper
 
-Status: `0.1.0-rc.1` bootstrapped on `next` and GitHub OIDC trusted publishing configured; `0.1.0` stable release ready<br>
+Status: Stable `0.1.0` published and verified on `latest` with signed OIDC provenance<br>
 Scope: `@johnson7543/cooper`, its standalone `cooper.js` bundle, and the `/cooper` website demo
 
 [Documentation index](README.md) · [Release notes](release-notes.md) · [Release records](releases/README.md)

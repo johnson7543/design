@@ -85,15 +85,16 @@ Use motion checks only for intervals that should change continuously, not intent
 | --- | --- | --- |
 | `wait` | `ms` | Hold the current real UI state. |
 | `waitFor` | `selector`, optional `state`, `timeoutMs` | Wait for `visible` (default), `hidden`, or `attached`. |
-| `click` | `selector`, optional `clickCount`, `delayMs` | Dispatch a real pointer click. |
+| `click` | `selector` or `point`, optional `button`, `clickCount`, `delayMs`, `repeat`, `intervalMs` | Dispatch one or more real pointer clicks (`left`, `right`, or `middle`). |
+| `move` | `points`, optional `selector`, `durationMs`, `easing`, `interpolation` | Stream real 60 fps mouse movement across viewport/element points or selector centers (`catmull-rom` curve or `linear`). |
 | `tap` | `selector` | Tap the center of an element using the mobile touchscreen. |
 | `focus` | `selector` | Focus an element. |
 | `selectAll` | optional `selector` | Optionally click an input, then send Control+A. |
 | `type` | `text`, optional `delayMs` | Send literal keyboard input. Split into multiple actions with waits to expose intermediate updates. |
 | `press` | `key`, optional `delayMs` | Press one Puppeteer key such as `Tab`, `Enter`, or `Escape`. |
 | `hover` | `selector` | Move the real pointer over an element. |
-| `scroll` | optional `deltaX`, `deltaY` | Send a mouse-wheel scroll. |
-| `drag` | `selector`, `from`, `to`, optional `pointer`, `durationMs`, `holdMs`, `easing` | Drag with real touch input (default) or `pointer: "mouse"`. Points are `{ "x": 0, "y": 0 }` CSS-pixel offsets inside the selected element; both endpoints must be visible. Move over `durationMs` (default 800), hold at the end for `holdMs` (default 0), then release. `easing` is `linear` (default) or `ease-in-out` for a gentle acceleration and deceleration. Touch requires `viewport.hasTouch`. |
+| `scroll` | optional `deltaX`, `deltaY`, `repeat`, `intervalMs` | Send one or more mouse-wheel scrolls. |
+| `drag` | `selector` or `fromSelector`, `from`, `to` or `stops`, optional `pointer`, `durationMs`, `holdMs`, `easing` | Drag with real touch input (default) or `pointer: "mouse"`. Supports multi-stop drags (`stops`) with per-segment `durationMs`, `holdMs`, and `easing`. |
 | `assert` | assertion fields | Check state immediately at that point in the sequence. |
 
 Use stable product classes or accessible controls. Avoid selectors tied to generated DOM order.

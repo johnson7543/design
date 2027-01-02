@@ -114,7 +114,7 @@ const previewUrl = `http://${host}:${port}`;
 const sourceVideoPath = join('/tmp', `${scenario.id}-preview-${process.pid}.webm`);
 const extensionShortcutPath = join('/tmp', `${scenario.id}-shortcut-${process.pid}`);
 const captureMessageTimeoutMs = Math.max(15_000, (targetDurationSeconds + 10) * 1_000);
-const capturePostRollMs = 250;
+const capturePostRollMs = 450;
 let previewLog = '';
 
 const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
@@ -278,6 +278,77 @@ async function assertElement(page, assertion, label) {
   }
 }
 
+async function resolvePoint(page, point, selector, label) {
+  let offsetX = 0;
+  let offsetY = 0;
+  let box;
+  if (selector) {
+    const element = await page.$(selector);
+    box = await element?.boundingBox();
+    if (!box) throw new Error(`Could not locate ${selector} for ${label}.`);
+    offsetX = box.x;
+    offsetY = box.y;
+  }
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+    throw new Error(`${label} requires finite { x, y } coordinates.`);
+  }
+  if (box && (point.x < 0 || point.y < 0 || point.x > box.width || point.y > box.height)) {
+    throw new Error(`${label} coordinates must lie inside ${selector}.`);
+  }
+  const absolute = { x: offsetX + point.x, y: offsetY + point.y };
+  if (absolute.x < 0 || absolute.x >= viewport.width || absolute.y < 0 || absolute.y >= viewport.height) {
+    throw new Error(`${label} coordinates (${absolute.x}, ${absolute.y}) must stay inside the viewport.`);
+  }
+  return absolute;
+}
+
+function samplePath(points, u, smooth) {
+  const count = points.length;
+  if (count === 1) return points[0];
+  const scaled = Math.max(0, Math.min(1, u)) * (count - 1);
+  const index = Math.min(count - 2, Math.floor(scaled));
+  const t = scaled - index;
+  if (!smooth || count === 2) {
+    const a = points[index];
+    const b = points[index + 1];
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  }
+  const p0 = points[Math.max(0, index - 1)];
+  const p1 = points[index];
+  const p2 = points[index + 1];
+  const p3 = points[Math.min(count - 1, index + 2)];
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const catmull = (v0, v1, v2, v3) =>
+    0.5 * ((2 * v1) + (-v0 + v2) * t + (2 * v0 - 5 * v1 + 4 * v2 - v3) * t2 + (-v0 + 3 * v1 - 3 * v2 + v3) * t3);
+  return {
+    x: Math.max(1, Math.min(viewport.width - 1, catmull(p0.x, p1.x, p2.x, p3.x))),
+    y: Math.max(1, Math.min(viewport.height - 1, catmull(p0.y, p1.y, p2.y, p3.y))),
+  };
+}
+
+async function streamMousePath(page, points, durationMs, easing, smooth) {
+  if (!['linear', 'ease-in-out'].includes(easing)) {
+    throw new Error('easing must be linear or ease-in-out.');
+  }
+  const moves = [];
+  let moveError;
+  const started = performance.now();
+  let nextFrame = started + 1000 / recordingFps;
+  while (true) {
+    await wait(Math.max(0, nextFrame - performance.now()));
+    if (moveError) throw moveError;
+    const t = Math.min(1, (performance.now() - started) / durationMs);
+    const progress = easing === 'ease-in-out' ? (1 - Math.cos(Math.PI * t)) / 2 : t;
+    const { x, y } = samplePath(points, progress, smooth);
+    moves.push(page.mouse.move(x, y).catch((error) => { moveError ??= error; }));
+    if (t === 1) break;
+    nextFrame = started + (Math.floor((performance.now() - started) * recordingFps / 1000) + 1) * 1000 / recordingFps;
+  }
+  await Promise.all(moves);
+  if (moveError) throw moveError;
+}
+
 async function runAction(page, item, index) {
   const label = `Action ${index + 1} (${item.action ?? 'unknown'})`;
 
@@ -303,10 +374,57 @@ async function runAction(page, item, index) {
         break;
       }
       case 'click': {
-        await page.click(requiredSelector(item, label), {
-          clickCount: item.clickCount ?? 1,
-          delay: item.delayMs ?? 0,
-        });
+        const button = item.button ?? 'left';
+        if (!['left', 'right', 'middle'].includes(button)) {
+          throw new Error('click button must be left, right, or middle.');
+        }
+        const repeat = item.repeat ?? 1;
+        const intervalMs = item.intervalMs ?? 0;
+        if (!Number.isInteger(repeat) || repeat < 1) throw new Error('click repeat must be a positive integer.');
+        if (!Number.isFinite(intervalMs) || intervalMs < 0) throw new Error('click intervalMs must be non-negative.');
+        for (let hit = 0; hit < repeat; hit += 1) {
+          if (hit > 0 && intervalMs > 0) await wait(intervalMs);
+          if (item.point) {
+            const target = await resolvePoint(page, item.point, item.selector, `${label} point`);
+            await page.mouse.click(target.x, target.y, {
+              button,
+              clickCount: item.clickCount ?? 1,
+              delay: item.delayMs ?? 0,
+            });
+          } else {
+            await page.click(requiredSelector(item, label), {
+              button,
+              clickCount: item.clickCount ?? 1,
+              delay: item.delayMs ?? 0,
+            });
+          }
+        }
+        break;
+      }
+      case 'move': {
+        if (!Array.isArray(item.points) || item.points.length === 0) {
+          throw new Error('move requires a non-empty points array.');
+        }
+        const resolved = [];
+        for (const [pointIndex, point] of item.points.entries()) {
+          if (typeof point === 'string') {
+            const element = await page.$(point);
+            const box = await element?.boundingBox();
+            if (!box) throw new Error(`Could not locate ${point} for ${label}.`);
+            resolved.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+          } else {
+            resolved.push(await resolvePoint(page, point, item.selector, `${label} point ${pointIndex + 1}`));
+          }
+        }
+        if (resolved.length === 1 || item.durationMs === 0) {
+          const last = resolved.at(-1);
+          await page.mouse.move(last.x, last.y);
+        } else {
+          const durationMs = positiveNumber(item.durationMs ?? 800, 'move durationMs');
+          const easing = item.easing ?? 'ease-in-out';
+          const smooth = (item.interpolation ?? 'catmull-rom') === 'catmull-rom';
+          await streamMousePath(page, resolved, durationMs, easing, smooth);
+        }
         break;
       }
       case 'tap': {
@@ -346,36 +464,30 @@ async function runAction(page, item, index) {
         break;
       }
       case 'scroll': {
-        await page.mouse.wheel({
-          deltaX: item.deltaX ?? 0,
-          deltaY: item.deltaY ?? 0,
-        });
+        const repeat = item.repeat ?? 1;
+        const intervalMs = item.intervalMs ?? 0;
+        for (let step = 0; step < repeat; step += 1) {
+          if (step > 0 && intervalMs > 0) await wait(intervalMs);
+          await page.mouse.wheel({
+            deltaX: item.deltaX ?? 0,
+            deltaY: item.deltaY ?? 0,
+          });
+        }
         break;
       }
       case 'drag': {
-        const selector = requiredSelector(item, label);
-        const element = await page.$(selector);
-        const box = await element?.boundingBox();
-        if (!box) throw new Error(`Could not locate a draggable box for ${selector}.`);
-        const durationMs = positiveNumber(item.durationMs ?? 800, 'drag durationMs');
-        const holdMs = item.holdMs ?? 0;
-        if (!Number.isFinite(holdMs) || holdMs < 0) throw new Error('drag holdMs must be non-negative.');
-        const easing = item.easing ?? 'linear';
-        if (!['linear', 'ease-in-out'].includes(easing)) {
-          throw new Error('drag easing must be linear or ease-in-out.');
+        let from;
+        if (item.fromSelector) {
+          const element = await page.$(item.fromSelector);
+          const box = await element?.boundingBox();
+          if (!box) throw new Error(`Could not locate drag source ${item.fromSelector}.`);
+          from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        } else {
+          from = await resolvePoint(page, item.from, item.selector, `${label} from`);
         }
-        const points = [item.from, item.to].map(point => {
-          if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
-            || point.x < 0 || point.y < 0 || point.x > box.width || point.y > box.height) {
-            throw new Error('drag from/to must be CSS-pixel coordinates inside the selected element.');
-          }
-          const absolute = { x: box.x + point.x, y: box.y + point.y };
-          if (absolute.x < 0 || absolute.x >= viewport.width || absolute.y < 0 || absolute.y >= viewport.height) {
-            throw new Error('drag endpoints must be inside the visible viewport.');
-          }
-          return absolute;
-        });
-        const [from, to] = points;
+        const segments = Array.isArray(item.stops) && item.stops.length > 0
+          ? item.stops
+          : [{ to: item.to, durationMs: item.durationMs ?? 800, holdMs: item.holdMs ?? 0, easing: item.easing ?? 'linear' }];
         const pointer = item.pointer ?? 'touch';
         if (!['touch', 'mouse'].includes(pointer)) throw new Error('drag pointer must be touch or mouse.');
         let touch;
@@ -383,27 +495,40 @@ async function runAction(page, item, index) {
         else { await page.mouse.move(from.x, from.y); await page.mouse.down(); }
         const moves = [];
         let moveError;
+        let current = from;
         try {
-          const started = performance.now();
-          let nextFrame = started + 1000 / recordingFps;
-          while (true) {
-            await wait(Math.max(0, nextFrame - performance.now()));
+          for (const [segmentIndex, segment] of segments.entries()) {
+            const to = await resolvePoint(page, segment.to, item.selector, `${label} stop ${segmentIndex + 1}`);
+            const durationMs = positiveNumber(segment.durationMs ?? 800, 'drag durationMs');
+            const holdMs = segment.holdMs ?? 0;
+            if (!Number.isFinite(holdMs) || holdMs < 0) throw new Error('drag holdMs must be non-negative.');
+            const easing = segment.easing ?? 'linear';
+            if (!['linear', 'ease-in-out'].includes(easing)) {
+              throw new Error('drag easing must be linear or ease-in-out.');
+            }
+            const started = performance.now();
+            let nextFrame = started + 1000 / recordingFps;
+            while (true) {
+              await wait(Math.max(0, nextFrame - performance.now()));
+              if (moveError) throw moveError;
+              const t = Math.min(1, (performance.now() - started) / durationMs);
+              const progress = easing === 'ease-in-out' ? (1 - Math.cos(Math.PI * t)) / 2 : t;
+              const x = current.x + (to.x - current.x) * progress;
+              const y = current.y + (to.y - current.y) * progress;
+              // CDP preserves dispatch order. Stream moves on the recording clock:
+              // awaiting each touch acknowledgement can throttle input to ~20 Hz.
+              const move = touch ? touch.move(x, y) : page.mouse.move(x, y);
+              moves.push(move.catch(error => { moveError ??= error; }));
+              if (t === 1) break;
+              // Follow elapsed time rather than queueing stale moves when input is slow.
+              nextFrame = started + (Math.floor((performance.now() - started) * recordingFps / 1000) + 1) * 1000 / recordingFps;
+            }
+            await Promise.all(moves);
+            moves.length = 0;
             if (moveError) throw moveError;
-            const t = Math.min(1, (performance.now() - started) / durationMs);
-            const progress = easing === 'ease-in-out' ? (1 - Math.cos(Math.PI * t)) / 2 : t;
-            const x = from.x + (to.x - from.x) * progress;
-            const y = from.y + (to.y - from.y) * progress;
-            // CDP preserves dispatch order. Stream moves on the recording clock:
-            // awaiting each touch acknowledgement can throttle input to ~20 Hz.
-            const move = touch ? touch.move(x, y) : page.mouse.move(x, y);
-            moves.push(move.catch(error => { moveError ??= error; }));
-            if (t === 1) break;
-            // Follow elapsed time rather than queueing stale moves when input is slow.
-            nextFrame = started + (Math.floor((performance.now() - started) * recordingFps / 1000) + 1) * 1000 / recordingFps;
+            if (holdMs > 0) await wait(holdMs);
+            current = to;
           }
-          await Promise.all(moves);
-          if (moveError) throw moveError;
-          await wait(holdMs);
         } finally {
           // Drain dispatched input before releasing, including on a failed move.
           await Promise.all(moves);
@@ -485,6 +610,7 @@ try {
       '--disable-renderer-backgrounding',
       '--enable-unsafe-swiftshader',
       '--ozone-platform=x11',
+      `--window-size=${Math.max(800, viewport.width + 120)},${Math.max(600, viewport.height + 180)}`,
       `--disable-extensions-except=${recordingExtensionDirectory}`,
       `--load-extension=${recordingExtensionDirectory}`,
     ],

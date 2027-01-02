@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "id": "cooper-social",
+  "product": "Cooper",
+  "description": "Unmodified 4:3 full-page recording of the live Cooper cursor demo at /cooper for X. Show walk-to-overdrive chase with CooperWatcher eye tracking, click-cadence paw swats on yarn, yarn drag with pause-to-stretch and flick throw, scroll roll, gentle-shake purr, Beside mode with live 35-joint bones overlay, and browser Top Layer cursor over the Export modal showing npm install @johnson7543/cooper.",
+  "route": "/cooper",
+  "windowTitle": "Cooper — Design",
+  "readySelector": "canvas.cooper-watcher[data-clip=\"sit\"]",
+  "settleMs": 1200,
+  "viewport": {
+    "width": 1120,
+    "height": 840,
+    "deviceScaleFactor": 1.5,
+    "isMobile": false,
+    "hasTouch": false
+  },
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+  "recording": {
+    "fps": 60,
+    "durationSeconds": 22,
+    "output": "artifacts/cooper/social/cooper-x.mp4",
+    "poster": "artifacts/cooper/social/cooper-x-cover.jpg",
+    "posterAtSeconds": 8.4,
+    "size": {
+      "width": 1280,
+      "height": 960
+    },
+    "crf": 18
+  },
+  "quality": {
+    "contactSheetFps": 1,
+    "motionChecks": [
+      {
+        "label": "walk to overdrive chase",
+        "startSeconds": 0.6,
+        "durationSeconds": 2.3,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
+      },
+      {
+        "label": "yarn drag and throw",
+        "startSeconds": 7.3,
+        "durationSeconds": 2.0,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
+      },
+      {
+        "label": "purr spin",
+        "startSeconds": 13.0,
+        "durationSeconds": 1.4,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
+      },
+      {
+        "label": "bones rig sweep",
+        "startSeconds": 16.0,
+        "durationSeconds": 1.4,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
+      },
+      {
+        "label": "top layer modal walk",
+        "startSeconds": 19.3,
+        "durationSeconds": 1.3,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
+      }
+    ]
+  },
+  "actions": [
+    {
+      "action": "move",
+      "points": [{ "x": 140, "y": 230 }],
+      "durationMs": 0
+    },
+    {
+      "action": "wait",
+      "ms": 220
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 140, "y": 230 },
+        { "x": 380, "y": 195 }
+      ],
+      "durationMs": 900,
+      "easing": "ease-in-out",
+      "interpolation": "linear"
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 380, "y": 195 },
+        { "x": 920, "y": 255 },
+        { "x": 980, "y": 150 },
+        { "x": 520, "y": 295 },
+        { "x": 230, "y": 250 }
+      ],
+      "durationMs": 1850,
+      "easing": "ease-in-out",
+      "interpolation": "catmull-rom"
+    },
+    {
+      "action": "wait",
+      "ms": 220
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 230, "y": 250 },
+        "[aria-label=\"Bat the coral yarn ball\"]"
+      ],
+      "durationMs": 300,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "click",
+      "selector": "[aria-label=\"Bat the coral yarn ball\"]",
+      "button": "left",
+      "repeat": 4,
+      "intervalMs": 150
+    },
+    {
+      "action": "wait",
+      "ms": 450
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 350, "y": 300 },
+        { "x": 465, "y": 290 }
+      ],
+      "durationMs": 320,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "click",
+      "point": { "x": 465, "y": 290 },
+      "button": "right"
+    },
+    {
+      "action": "wait",
+      "ms": 480
+    },
+    {
+      "action": "click",
+      "point": { "x": 465, "y": 290 },
+      "button": "middle"
+    },
+    {
+      "action": "wait",
+      "ms": 580
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 465, "y": 290 },
+        "[aria-label=\"Bat the blue yarn ball\"]"
+      ],
+      "durationMs": 520,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "drag",
+      "fromSelector": "[aria-label=\"Bat the blue yarn ball\"]",
+      "pointer": "mouse",
+      "stops": [
+        {
+          "to": { "x": 420, "y": 255 },
+          "durationMs": 1020,
+          "holdMs": 620,
+          "easing": "ease-in-out"
+        },
+        {
+          "to": { "x": 885, "y": 175 },
+          "durationMs": 500,
+          "holdMs": 0,
+          "easing": "linear"
+        }
+      ]
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 885, "y": 175 },
+        { "x": 660, "y": 270 }
+      ],
+      "durationMs": 400,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "scroll",
+      "deltaY": 120,
+      "repeat": 3,
+      "intervalMs": 110
+    },
+    {
+      "action": "wait",
+      "ms": 280
+    },
+    {
+      "action": "scroll",
+      "deltaY": -120,
+      "repeat": 2,
+      "intervalMs": 110
+    },
+    {
+      "action": "wait",
+      "ms": 600
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 660, "y": 270 },
+        { "x": 765, "y": 270 },
+        { "x": 660, "y": 270 },
+        { "x": 765, "y": 270 },
+        { "x": 660, "y": 270 }
+      ],
+      "durationMs": 720,
+      "easing": "linear",
+      "interpolation": "linear"
+    },
+    {
+      "action": "assert",
+      "selector": ".cooper-cursor",
+      "attribute": {
+        "name": "data-clip",
+        "value": "purr360"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1700
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 660, "y": 270 },
+        "[aria-label=\"Cursor mode\"] button:last-child"
+      ],
+      "durationMs": 420,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "click",
+      "selector": "[aria-label=\"Cursor mode\"] button:last-child"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "move",
+      "points": [
+        "[aria-label=\"Cursor mode\"] button:last-child",
+        "[aria-label=\"Show bones\"]"
+      ],
+      "durationMs": 240,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "click",
+      "selector": "[aria-label=\"Show bones\"]"
+    },
+    {
+      "action": "move",
+      "points": [
+        "[aria-label=\"Show bones\"]",
+        { "x": 300, "y": 240 },
+        { "x": 850, "y": 230 }
+      ],
+      "durationMs": 1500,
+      "easing": "ease-in-out",
+      "interpolation": "catmull-rom"
+    },
+    {
+      "action": "wait",
+      "ms": 300
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 850, "y": 230 },
+        "[aria-label=\"Show bones\"]"
+      ],
+      "durationMs": 300,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "click",
+      "selector": "[aria-label=\"Show bones\"]"
+    },
+    {
+      "action": "move",
+      "points": [
+        "[aria-label=\"Show bones\"]",
+        { "x": 748, "y": 385 },
+        "[aria-label=\"Export Cooper\"]"
+      ],
+      "durationMs": 320,
+      "easing": "ease-in-out",
+      "interpolation": "catmull-rom"
+    },
+    {
+      "action": "click",
+      "selector": "[aria-label=\"Export Cooper\"]"
+    },
+    {
+      "action": "waitFor",
+      "selector": ".demo-dialog-backdrop[open]",
+      "state": "visible"
+    },
+    {
+      "action": "wait",
+      "ms": 260
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 794, "y": 450 },
+        { "x": 420, "y": 210 },
+        { "x": 700, "y": 215 }
+      ],
+      "durationMs": 1400,
+      "easing": "ease-in-out",
+      "interpolation": "catmull-rom"
+    }
+  ],
+  "assertions": [
+    {
+      "selector": ".demo-dialog-backdrop",
+      "attribute": {
+        "name": "open",
+        "value": ""
+      }
+    },
+    {
+      "selector": ".cooper-cursor",
+      "attribute": {
+        "name": "aria-hidden",
+        "value": "true"
+      }
+    }
+  ]
+}

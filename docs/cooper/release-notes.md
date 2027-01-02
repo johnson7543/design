@@ -1,13 +1,15 @@
 # Cooper release notes
 
-Status: Stable `0.1.0` prepared for `latest`; `0.1.0-rc.1` published on `next`
+Status: Stable `0.1.0` published on `latest`; `0.1.0-rc.1` remains on `next`
 
 [Documentation index](README.md) · [Release procedure](releasing.md) · [Release records](releases/README.md)
 
 ## 0.1.0 — 2027-01-02
 
-First stable release of `@johnson7543/cooper` on the `latest` channel, published
-via GitHub Actions OIDC trusted publishing with signed provenance.
+First stable release of [`@johnson7543/cooper@0.1.0`](https://www.npmjs.com/package/@johnson7543/cooper/v/0.1.0) on the `latest` channel, published
+via GitHub Actions OIDC trusted publishing with signed SLSA v1 provenance. See
+the [stable release record](releases/0-1-0.md) for checksums, provenance, and
+registry verification.
 
 ```sh
 npm install @johnson7543/cooper

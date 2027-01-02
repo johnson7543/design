@@ -8,12 +8,18 @@ function postToPage(type, detail = {}) {
 async function startCapture(streamId) {
   if (activeCapture) throw new Error('A product demo tab capture is already active.');
 
+  const captureWidth = Math.max(16, Math.round(window.innerWidth * window.devicePixelRatio));
+  const captureHeight = Math.max(16, Math.round(window.innerHeight * window.devicePixelRatio));
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {
       mandatory: {
         chromeMediaSource: 'tab',
         chromeMediaSourceId: streamId,
+        minWidth: captureWidth,
+        maxWidth: captureWidth,
+        minHeight: captureHeight,
+        maxHeight: captureHeight,
         minFrameRate: 60,
         maxFrameRate: 60,
       },
@@ -29,7 +35,7 @@ async function startCapture(streamId) {
   const chunks = [];
   const recorder = new MediaRecorder(stream, {
     mimeType,
-    videoBitsPerSecond: 5_000_000,
+    videoBitsPerSecond: 12_000_000,
   });
   recorder.addEventListener('dataavailable', (event) => {
     if (event.data.size > 0) chunks.push(event.data);

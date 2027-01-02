@@ -2,111 +2,195 @@
   "version": 1,
   "id": "cooper",
   "product": "Cooper",
-  "description": "Show the two-paw leap, meow, roll and purring spin from the stationary Playground. Center Cooper on the Spring stage with the controls outside the crop.",
-  "route": "/cooper#playground",
+  "description": "Portrait live cursor moving demo on /cooper for the Design home page card. Frame the full Spring sky stage with the centered CooperWatcher, three yarn balls, and Cooper's live cursor chasing, batting yarn, dragging with stretch and throw, rolling, and purring.",
+  "route": "/cooper",
   "windowTitle": "Cooper — Design",
-  "readySelector": "canvas.cooper-preview[data-clip]",
-  "recordingCss": ".cooper-cell { width: 340px; } .cooper-inspect > p { visibility: hidden; } .cooper-film { display: none; }",
-  "settleMs": 410,
+  "readySelector": "canvas.cooper-watcher[data-clip=\"sit\"]",
+  "recordingCss": ".app-root.cooper { padding-top: 0; } .cooper header, .cooper .site-header-layout, .cooper .demo-controls { display: none; } .cooper-cursor-stage { height: 100vh; } .cooper-watcher { width: 320px; }",
+  "settleMs": 900,
   "viewport": {
     "width": 576,
     "height": 1024,
-    "deviceScaleFactor": 1,
-    "isMobile": true,
-    "hasTouch": true
+    "deviceScaleFactor": 1.25,
+    "isMobile": false,
+    "hasTouch": false
   },
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
   "recording": {
     "fps": 60,
-    "durationSeconds": 8,
+    "durationSeconds": 12,
     "output": "public/previews/cooper.mp4",
     "poster": "public/previews/cooper.webp",
-    "posterAtSeconds": 1.91,
+    "posterAtSeconds": 5.8,
     "posterQuality": 82,
     "size": {
       "width": 720,
       "height": 1280
     },
-    "crf": 22,
-    "crop": {
-      "width": 324,
-      "height": 576,
-      "x": 126,
-      "y": 80
-    }
+    "crf": 22
   },
   "quality": {
     "contactSheetFps": 2,
     "motionChecks": [
       {
-        "label": "two paws",
-        "startSeconds": 0.71,
-        "durationSeconds": 0.35,
-        "maxConsecutiveDuplicateFrames": 0,
-        "contactSheetFps": 14
+        "label": "cursor figure-8 chase",
+        "startSeconds": 0.4,
+        "durationSeconds": 2.1,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
       },
       {
-        "label": "meow",
-        "startSeconds": 1.83,
-        "durationSeconds": 0.7,
-        "maxConsecutiveDuplicateFrames": 0,
-        "contactSheetFps": 9
+        "label": "yarn drag and throw",
+        "startSeconds": 5.0,
+        "durationSeconds": 2.0,
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
       },
       {
-        "label": "roll",
-        "startSeconds": 3.35,
-        "durationSeconds": 0.52,
-        "maxConsecutiveDuplicateFrames": 0,
-        "contactSheetFps": 12
-      },
-      {
-        "label": "purr",
-        "startSeconds": 4.56,
+        "label": "roll and purr",
+        "startSeconds": 8.6,
         "durationSeconds": 2.2,
-        "maxConsecutiveDuplicateFrames": 0,
-        "contactSheetFps": 5
+        "maxConsecutiveDuplicateFrames": 1,
+        "contactSheetFps": 6
       }
     ]
   },
   "actions": [
     {
-      "action": "wait",
-      "ms": 400
-    },
-    {
-      "action": "click",
-      "selector": "[data-action=\"pawBoth\"]"
+      "action": "move",
+      "points": [{ "x": 115, "y": 815 }],
+      "durationMs": 0
     },
     {
       "action": "wait",
-      "ms": 880
+      "ms": 200
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 115, "y": 815 },
+        { "x": 160, "y": 270 },
+        { "x": 465, "y": 260 },
+        { "x": 455, "y": 760 },
+        { "x": 200, "y": 760 }
+      ],
+      "durationMs": 2300,
+      "easing": "ease-in-out",
+      "interpolation": "catmull-rom"
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 200, "y": 760 },
+        "[aria-label=\"Bat the coral yarn ball\"]"
+      ],
+      "durationMs": 320,
+      "easing": "ease-in-out"
     },
     {
       "action": "click",
-      "selector": "[data-action=\"meow\"]"
+      "selector": "[aria-label=\"Bat the coral yarn ball\"]",
+      "button": "left",
+      "repeat": 3,
+      "intervalMs": 150
     },
     {
       "action": "wait",
-      "ms": 1460
+      "ms": 380
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 260, "y": 760 },
+        { "x": 310, "y": 760 }
+      ],
+      "durationMs": 220,
+      "easing": "ease-in-out"
     },
     {
       "action": "click",
-      "selector": "[data-action=\"roll\"]"
+      "point": { "x": 310, "y": 760 },
+      "button": "middle"
     },
     {
       "action": "wait",
-      "ms": 1040
+      "ms": 480
     },
     {
-      "action": "click",
-      "selector": "[data-action=\"purr360\"]"
+      "action": "move",
+      "points": [
+        { "x": 310, "y": 760 },
+        "[aria-label=\"Bat the blue yarn ball\"]"
+      ],
+      "durationMs": 420,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "drag",
+      "fromSelector": "[aria-label=\"Bat the blue yarn ball\"]",
+      "pointer": "mouse",
+      "stops": [
+        {
+          "to": { "x": 165, "y": 605 },
+          "durationMs": 950,
+          "holdMs": 520,
+          "easing": "ease-in-out"
+        },
+        {
+          "to": { "x": 465, "y": 285 },
+          "durationMs": 480,
+          "holdMs": 0,
+          "easing": "linear"
+        }
+      ]
     },
     {
       "action": "wait",
-      "ms": 2750
+      "ms": 620
     },
     {
-      "action": "click",
-      "selector": "[data-action=\"pawLeft\"]"
+      "action": "move",
+      "points": [
+        { "x": 465, "y": 285 },
+        { "x": 285, "y": 775 }
+      ],
+      "durationMs": 420,
+      "easing": "ease-in-out"
+    },
+    {
+      "action": "scroll",
+      "deltaY": 130,
+      "repeat": 3,
+      "intervalMs": 110
+    },
+    {
+      "action": "wait",
+      "ms": 580
+    },
+    {
+      "action": "move",
+      "points": [
+        { "x": 285, "y": 775 },
+        { "x": 390, "y": 775 },
+        { "x": 285, "y": 775 },
+        { "x": 390, "y": 775 },
+        { "x": 285, "y": 775 }
+      ],
+      "durationMs": 720,
+      "easing": "linear",
+      "interpolation": "linear"
+    },
+    {
+      "action": "assert",
+      "selector": ".cooper-cursor",
+      "attribute": {
+        "name": "data-clip",
+        "value": "purr360"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 900
     }
   ],
   "application": {
@@ -118,10 +202,10 @@
   },
   "assertions": [
     {
-      "selector": ".cooper-preview",
+      "selector": ".cooper-cursor",
       "attribute": {
-        "name": "data-clip",
-        "value": "pawLeft"
+        "name": "aria-hidden",
+        "value": "true"
       }
     }
   ]
