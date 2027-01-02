@@ -79,27 +79,14 @@
   color: var(--design-ink);
 }
 
-.design-site-nav a:focus-visible {
-  box-shadow: 0 0 0 3px rgba(152, 89, 110, 0.2);
-}
-
-.design-site-nav a {
-  display: inline-flex;
+.design-site-nav {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 2px;
-  color: var(--design-muted);
-  border-radius: 6px;
-  text-decoration: none;
-  outline: none;
-  font-size: 0.8rem;
-  font-weight: 650;
-  letter-spacing: 0.015em;
-  transition: color 180ms ease;
 }
 
-.design-site-nav a:hover {
-  color: var(--design-title);
+.design-site-nav .github-star-link:focus-visible {
+  outline: 2px solid var(--qr-focus-color);
+  outline-offset: 2px;
 }
 
 .design-catalog {

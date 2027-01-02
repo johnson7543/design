@@ -15,7 +15,18 @@ interface ExportProps {
   onClose: () => void;
 }
 
-function reactSnippet({ selection, bones, cursor, shadow }: ExportProps) {
+type CursorTarget = 'cursor' | 'watcher';
+
+function reactSnippet({ selection, bones, cursor, shadow }: ExportProps, target: CursorTarget) {
+  if (cursor && target === 'watcher') {
+    const element = ['CooperWatcher', bones && 'bones', 'style={{ width: 320 }}'].filter(Boolean).join(' ');
+    return `// npm install @johnson7543/cooper
+import { CooperWatcher } from "@johnson7543/cooper";
+
+export default function App() {
+  return <${element} />;
+}`;
+  }
   const component = cursor ? 'CooperProvider' : 'CooperAnimation';
   const props = [
     cursor ? `mode="${cursor.mode}" size={${cursor.size}}` : `action="${selection.clip}" direction={${selection.dir}}`,
@@ -49,7 +60,19 @@ const formats = {
 } as const;
 type Format = keyof typeof formats;
 
-function snippet({ selection: { clip, dir }, cursor, bones, shadow }: ExportProps) {
+function snippet({ selection: { clip, dir }, cursor, bones, shadow }: ExportProps, target: CursorTarget) {
+  if (cursor && target === 'watcher') return `import { mountCooperWatcher } from "./cooper.js";
+
+const canvas = document.createElement("canvas");
+canvas.style.width = "320px";
+canvas.style.aspectRatio = "20 / 19";
+document.body.append(canvas);
+
+const watcher = mountCooperWatcher(canvas, {
+  bones: ${bones}, shadow: true
+});
+
+// Call watcher.destroy() when leaving the page.`;
   if (cursor) return `import { mountCooperCursor } from "./cooper.js";
 
 const cursor = mountCooperCursor({
@@ -75,6 +98,7 @@ const player = mountCooperAnimation(canvas, {
 export function ExportDialog(props: ExportProps) {
   const { selection, onClose } = props;
   const [format, setFormat] = useState<Format>('react');
+  const [target, setTarget] = useState<CursorTarget>('cursor');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const [count, setCount] = useState(0);
@@ -84,7 +108,7 @@ export function ExportDialog(props: ExportProps) {
   const [error, setError] = useState('');
   const code = useRef<HTMLPreElement>(null);
   const react = format === 'react';
-  const example = react ? reactSnippet(props) : snippet(props);
+  const example = react ? reactSnippet(props, target) : snippet(props, target);
   useEffect(() => {
     if (copy !== 'done') return;
     const timer = window.setTimeout(() => setCopy(''), 1800);
@@ -147,8 +171,17 @@ export function ExportDialog(props: ExportProps) {
       <CooperAnimation action={selection.clip} direction={selection.dir} />
       <figcaption>{displayName(selection.clip)} · {directions[selection.dir]}</figcaption>
     </figure> : <section key={format} className="share-code-card cooper-example">
-      <div className="share-code-header">
-        <span>{react ? props.cursor ? 'Root.tsx' : 'App.tsx' : 'main.js'}</span>
+      <div className={`share-code-header${props.cursor ? ' react-code-header' : ''}`}>
+        {props.cursor ? <div className="react-example-switcher" role="group" aria-label="Export target">
+          {(['cursor', 'watcher'] as const).map(id => (
+            <button key={id} type="button" data-cooper-example={id}
+              className={target === id ? 'active' : ''} aria-pressed={target === id}
+              disabled={!!saving || copy === 'pending'}
+              onClick={() => { setTarget(id); setCopy(''); setError(''); }}>
+              {id === 'cursor' ? 'Cursor' : 'Watcher'}
+            </button>
+          ))}
+        </div> : <span>{react ? 'App.tsx' : 'main.js'}</span>}
         <div className="cooper-code-actions">
           <DemoCodeAction label="Wrap lines" aria-pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText /></DemoCodeAction>
           <DemoCodeAction label={copy === 'done' ? 'Copied' : react ? 'Copy React example' : 'Copy JavaScript'} disabled={copy === 'pending'} copied={copy === 'done'}

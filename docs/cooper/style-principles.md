@@ -41,10 +41,14 @@ Leave room for the full reach of each effect, including the side angles.
 ## Layout and responsive behavior
 
 Use the [shared demo layout](../global-standards/demo-ui.md). The hosted
-and offline demos open in **Cursor**. Keep the title and GitHub link in the
-header. In both views, put **Cursor** and **Playground** on the left of the
-bottom panel's first row and the bones, sound and Export buttons on
-the right. Keep the row on one line. Open the volume slider above the sound
+and offline demos open in **Cursor**. Keep the title, `Canvas 2D` tech badge
+and `Inspired by` credit popover on the left of the header, and the GitHub
+link plus **Cursor** / **Playground** view switcher on the right. Keep the
+view switcher out of the bottom panel. In **Cursor**, place **Replace cursor**
+and **Beside cursor** on the left of the bottom panel's first row and the
+bones, sound and Export buttons on the right; in **Playground**, place the
+**Actions** heading on the left of that row and the bones, sound and Export
+buttons on the right. Keep the row on one line. Open the volume slider above the sound
 button, or below it when the panel scrolls. Hide the hint or caption while
 the slider is open and reserve its space so Cooper stays in place. Use
 the same Spring sky and radial gradient as Pullground Classic.
@@ -53,13 +57,12 @@ In Cursor, keep a separate [seated Cooper](../../packages/cooper/src/CooperWatch
 in the center of the stage. Turn the head toward the pointer, letting the
 shoulders follow. Keep the cat seated through cursor actions. Share the
 skeleton setting with the cursor. Freeze the pose for reduced motion and Export.
-Place **Replace cursor** and **Beside cursor** above the size control.
-Give the slider a full row, with the pixel value,
+Give the size slider a full row below the top action row, with the pixel value,
 percentage and a reset button. Use the package limits of 32 and 256 CSS
 pixels. The default of 144 px represents 100%. Round the displayed
 percentage only. Reset is disabled at the default. Keep the seated Cooper
-at the same size. Short landscape layouts can place mode and size side by
-side and scroll the panel while the stage stays visible.
+at the same size. Short landscape layouts can scroll the panel while the stage
+stays visible.
 
 Below the slider, show the **Cursor playbook** as two columns of
 gesture and animation pairs. Use the same 16 animation names as Playground.
@@ -113,7 +116,7 @@ cat and filmstrip stay visible when scrolling to the compass.
 | [Skeleton](../../packages/cooper/src/canvas/ink.ts) | Show the solved joint chains, knees and tail in both views. Show the chains in the filmstrip. Keep the inspection overlay out of PNG exports. |
 | [Playground inspection tools](../../src/cooper/Inspector.tsx) | Choose the direction, speed and backdrop. Keep the selected thumbnail in view and in sync with the timeline. Show the frame counter, duration and optional joint count. |
 | [Preview](../../src/cooper/Preview.tsx) | Use the package player for every preview and thumbnail. Keep cursor tracking, poses, timing and drawing inside the package. The filmstrip represents fixed samples of a continuous animation. |
-| [Export](../../src/cooper/ExportDialog.tsx) | Pause the underlying view. Open on React with an installable archive and an example for the current mode. Offer a standalone module under JavaScript. Use shared Copy and Wrap actions for both. Under PNG, preview the selected pose and offer a ZIP of its strip or all 128 views. |
+| [Export](../../src/cooper/ExportDialog.tsx) | Pause the underlying view. Open on React with an installable archive and an example for the current mode. In Cursor view, let the code header switch between the app cursor (`CooperProvider` / `mountCooperCursor`) and the standalone seated watcher (`CooperWatcher` / `mountCooperWatcher`); keep Playground focused on `CooperAnimation` / `mountCooperAnimation`. Offer a standalone module under JavaScript. Use shared Copy and Wrap actions for both. Under PNG, preview the selected pose and offer a ZIP of its strip or all 128 views. |
 
 ## Interaction, accessibility, and motion
 

@@ -30,7 +30,8 @@ Cooper and a gold click point. **Beside cursor** keeps your usual pointer
 and places Cooper next to it. The size control shows the cursor width in CSS
 pixels and a percentage of the 144 px default. Drag from 32 to 256 px or
 select Reset to return to 100%. The React and JavaScript examples use the selected
-pixel value. The package's `CooperWatcher` sits in the center of the demo and
+pixel value, and the Export code switcher can toggle between the app cursor and a
+standalone `CooperWatcher` (`mountCooperWatcher`). The package's `CooperWatcher` sits in the center of the demo and
 watches the pointer independently of the cursor size and mode.
 Click a yarn ball to bat it or drag it to make Cooper run with it.
 Pause with the button held to see him stretch. Release while moving to

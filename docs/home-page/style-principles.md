@@ -29,7 +29,7 @@ introduces.
 
 | Component | Contract |
 | --- | --- |
-| Site header | Brand remains left and the compact primary navigation remains right on the shared header rail. |
+| Site header | Brand remains left and the shared GitHub/star control ([`GitHubLink.tsx`](../../src/components/GitHubLink.tsx)) remains right on the shared header rail. |
 | Catalog heading | Centered display title followed by one restrained descriptive line. |
 | Catalog card | Entire preview is the link target; media stays 9:16, covered, noninteractive, and does not compete with platform navigation. |
 | Pullground preview | Recorded 16-second game loop linking to `/pullground`: a basket, full-power backboard smash, dart throw, bowling strike, and skipping stone. Returns to Basketball for the loop. Uses the same portrait video component as DesignQR, with a WebP poster showing the held basketball. No live gameplay runs on the catalog. |

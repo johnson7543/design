@@ -180,10 +180,6 @@
   max-width: calc(min(43cqw, 80cqh) * var(--cooper-size-ratio));
   pointer-events: none;
 }
-.cooper-cursor-settings {
-  display: grid;
-  gap: var(--qr-drawer-gap);
-}
 .cooper-size {
   display: flex;
   align-items: center;
@@ -210,7 +206,10 @@
   padding-top: var(--qr-drawer-gap);
   font-size: var(--qr-control-font-size);
 }
-.cooper-playbook h2, .cooper-playbook dd {
+.cooper-panel-heading {
+  font-size: var(--qr-control-font-size);
+}
+.cooper-playbook h2, .cooper-playbook dd, .cooper-panel-heading {
   display: flex;
   align-items: center;
   gap: var(--qr-control-gap);
@@ -263,6 +262,8 @@
   margin-bottom: 0;
 }
 .cooper-example .share-code-header > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cooper-example .react-example-switcher button { padding-inline: 10px; }
+.cooper-example .react-example-switcher button:disabled { opacity: .45; cursor: not-allowed; }
 .cooper-example .share-code-view { flex: 1; min-height: 0; cursor: text; overscroll-behavior: contain; }
 .cooper-example .share-code-view[data-wrap="true"] { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cooper-example .share-code-view:focus-visible { outline-offset: -3px; }
@@ -304,7 +305,7 @@
   .cooper-playbook dd { gap: var(--space-1); }
 }
 @media (max-width: 379px) {
-  .cooper .design-type-tabs svg, .cooper [aria-label="Cursor mode"] svg { display: none; }
+  .cooper .design-type-tabs svg, .cooper [aria-label="Cursor mode"] svg, .cooper-mode-noun { display: none; }
   .cooper-playbook dl { column-gap: var(--space-1); }
   .cooper-playbook dl > div { grid-template-columns: minmax(max-content, 48%) 1fr; padding-inline-end: 0; }
   .cooper-playbook dd { gap: 2px; }
@@ -321,8 +322,6 @@
   .cooper-level { top: 100%; bottom: auto; padding: var(--space-2) 0 0; }
 }
 @media (max-height: 690px) and (min-width: 641px) {
-  .cooper-cursor-settings { grid-template-columns: auto 1fr; gap: var(--qr-control-gap); }
-  .cooper [aria-label="Cursor mode"] svg { display: none; }
   .cooper-size .transition-speed-control { grid-template-columns: minmax(0, 1fr) auto; }
   .cooper-size label > span { display: none; }
 }

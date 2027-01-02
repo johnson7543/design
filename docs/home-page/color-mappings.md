@@ -12,7 +12,8 @@ roles. It does not authorize new base colors.
 | Role | Approved base color | Applied components |
 | --- | --- | --- |
 | Primary ink | `#4c3540` | Brand, catalog heading, card text, fallback heading |
-| Muted ink | `#80656f` | Navigation, catalog description, footer |
+| Muted ink | `#80656f` | Catalog description, footer |
+| Header GitHub control | Shared `--qr-*` control roles | [`GitHubLink.tsx`](../../src/components/GitHubLink.tsx) surface, border, ink, shadow, and focus indicator ([DesignQR UI mappings](../designqr-editor/color-mappings.md)) |
 | Fallback muted ink | `#7f626c` | Not-found explanation |
 | Brand accent | `#98596e` | Route loader, focus base, title accents, fallback mark and action |
 | Atmosphere top | `#f6e2d5` | Home, loading, and fallback gradient |

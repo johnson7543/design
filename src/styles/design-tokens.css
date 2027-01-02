@@ -36,7 +36,7 @@
  * Components consume these role-based tokens instead of inventing new raw
  * surfaces, borders, control heights, or interaction timing.
  */
-.app-root {
+.app-root, .design-home {
   --qr-city-font-family: 'DesignQR City Japanese', var(--font-sans);
   --qr-ink: var(--color-dark);
   --qr-ink-muted: var(--color-muted);
@@ -100,7 +100,7 @@
 }
 
 @media (max-width: 640px) {
-  .app-root {
+  .app-root, .design-home {
     --qr-control-height: 34px;
     --qr-control-gap: 5px;
     --qr-control-padding-inline: 8px;

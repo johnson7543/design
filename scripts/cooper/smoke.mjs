@@ -112,11 +112,16 @@ try {
     return { x: r.x + r.width/2, y: r.y + r.height/2 };
   });
   async function fit() {
-    assert.deepEqual(await page.$$eval('.demo-controls .action-buttons-row button', buttons =>
-      buttons.map(button => button.ariaLabel)), ['Cursor', 'Playground', 'Show bones', 'Sound', 'Export Cooper']);
+    assert.equal(await page.$eval('.app-header .tech-badge', el => el.textContent.trim()), 'Canvas 2D');
+    assert.ok(await page.$('.app-header .header-info .header-info-trigger[aria-label="Show inspiration credits"]'));
+    assert.deepEqual(await page.$$eval('.app-header [aria-label="View"] button', buttons =>
+      buttons.map(button => button.ariaLabel)), ['Cursor', 'Playground']);
+    assert.equal(await page.$('.demo-controls [aria-label="View"]'), null);
+    assert.deepEqual(await page.$$eval('.demo-controls .cooper-tools button', buttons =>
+      buttons.map(button => button.ariaLabel)), ['Show bones', 'Sound', 'Export Cooper']);
     const faults = await page.evaluate(() => {
       const root = document.querySelector('.cooper');
-      const list = [...root.querySelectorAll('.customizer-card button, .cooper-playbook, .cooper-yarn-balls button, select, input[type=range], .cooper-film, .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
+      const list = [...root.querySelectorAll('.app-header .tech-badge, .app-header .header-info-trigger, .app-header .github-star-link, .app-header .view-mode-group, .customizer-card button, .cooper-playbook, .cooper-yarn-balls button, select, input[type=range], .cooper-film, .cooper-preview, .cooper-watcher, .cooper-cursor-preview')];
       const failures = list.filter(element => {
         const b = element.getBoundingClientRect();
         return b.left < -1 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight;
@@ -405,10 +410,18 @@ try {
   await page.click('.share-code-view', { button: 'right' });
   await page.waitForSelector('.cooper-cursor[hidden]');
   assert.deepEqual(await menuResults(), [false], 'Export code should retain its native menu');
+  assert.deepEqual(await page.$$eval('[data-cooper-example]', nodes =>
+    nodes.map(node => [node.dataset.cooperExample, node.ariaPressed])), [['cursor', 'true'], ['watcher', 'false']]);
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
     /<CooperProvider mode="beside" size=\{148\} bones>/);
+  await page.click('[data-cooper-example="watcher"]');
+  assert.match(await page.$eval('.share-code-view', node => node.textContent),
+    /import \{ CooperWatcher \} from "@johnson7543\/cooper"[\s\S]*<CooperWatcher bones style=\{\{ width: 320 \}\} \/>/);
   await page.click('[data-share-mode="javascript"]');
   await page.waitForSelector('.cooper-cursor:not([hidden])');
+  assert.match(await page.$eval('.share-code-view', node => node.textContent),
+    /import \{ mountCooperWatcher \} from "\.\/cooper\.js"[\s\S]*mountCooperWatcher\(canvas, \{\s*bones: true, shadow: true/);
+  await page.click('[data-cooper-example="cursor"]');
   assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperCursor\(\{\s*mode: "beside", size: 148, bones: true/);
   await page.click('[data-share-mode="png"]');
   await page.waitForSelector('.cooper-export-pose canvas[data-direction="2"]', { timeout: 3000 });
@@ -636,11 +649,15 @@ try {
     const react = await page.$eval('.share-code-view', node => node.textContent);
     assert.match(react, /import \{ CooperProvider \} from "@johnson7543\/cooper"/);
     assert.match(react, /<CooperProvider mode="replace" size=\{144\} bones>/);
+    await page.click('[data-cooper-example="watcher"]');
+    assert.match(await page.$eval('.share-code-view', node => node.textContent),
+      /<CooperWatcher bones style=\{\{ width: 320 \}\} \/>/);
     await page.click('.cooper-downloads button');
     await page.waitForFunction(() => window.download?.size);
     const downloaded = await page.evaluate(async () => Array.from(new Uint8Array(await window.download.arrayBuffer())));
     assert.ok(tarball.equals(Buffer.from(downloaded)), 'Downloaded React package changed');
     await page.click('[data-share-mode="javascript"]');
+    assert.match(await page.$eval('.share-code-view', node => node.textContent), /mountCooperWatcher\(canvas/);
     await page.click('.cooper-downloads button:first-child');
     await page.waitForFunction(() => window.download?.type === 'text/javascript');
     assert.ok(await page.evaluate(async source => (await window.download.text()) === source, source), 'ES module download changed');
@@ -652,6 +669,7 @@ try {
   await choose('walk');
   await click('Right');
   await click('Export Cooper');
+  assert.equal(await page.$('[data-cooper-example]'), null);
   assert.match(await page.$eval('.share-code-view', node => node.textContent),
     /<CooperAnimation action="walk" direction=\{2\} bones shadow \/>/);
   await page.click('[data-share-mode="javascript"]');

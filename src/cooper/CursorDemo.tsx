@@ -67,7 +67,7 @@ export function CursorDemo(props: CursorProps) {
   </CooperProvider>;
 }
 
-function CursorControls({ menu, bones, reduced, paused, clip, dir, onClip, onSize, onMode, meowRef, live, audio }:
+function CursorControls({ tools, bones, reduced, paused, clip, dir, onClip, onSize, onMode, meowRef, live, audio }:
   CursorProps & { live: Action | null }) {
   const { command, mode, size } = useCooper();
   const percent = Math.round(100*size/defaultCursorSize);
@@ -107,30 +107,30 @@ function CursorControls({ menu, bones, reduced, paused, clip, dir, onClip, onSiz
             : 'Tap or drag a ball. Move your mouse to try Cooper.'}
       </p>
       <DemoPanel>
-        {menu}
-        <div className="cooper-cursor-settings">
-          <div className="season-tabs" role="group" aria-label="Cursor mode">
+        <div className="action-buttons-row">
+          <div className="design-type-tabs" role="group" aria-label="Cursor mode">
             <DemoChoice selected={mode === 'replace'} onClick={() => onMode('replace')}>
-              <CircleDot size={15} />Replace cursor
+              <CircleDot size={15} /><span>Replace<span className="cooper-mode-noun"> cursor</span></span>
             </DemoChoice>
             <DemoChoice selected={mode === 'beside'} onClick={() => onMode('beside')}>
-              <MousePointer2 size={15} />Beside cursor
+              <MousePointer2 size={15} /><span>Beside<span className="cooper-mode-noun"> cursor</span></span>
             </DemoChoice>
           </div>
-          <div className="cooper-size">
-            <label className="transition-speed-control">
-              <span>Size</span>
-              <input className="transition-speed-slider" type="range" min={minCursorSize} max={maxCursorSize} step={4}
-                aria-label="Cursor size" aria-valuetext={size + ' pixels, ' + percent + '%'} value={size}
-                onChange={event => onSize(event.currentTarget.valueAsNumber)} />
-              <output><strong>{size} px</strong><span>{percent}%</span></output>
-            </label>
-            <button type="button" className="drawer-icon-btn" aria-label="Reset cursor size"
-              title={`Reset to ${defaultCursorSize} px (100%)`} disabled={size === defaultCursorSize}
-              onClick={() => onSize(defaultCursorSize)}>
-              <RotateCcw size={16} />
-            </button>
-          </div>
+          {tools}
+        </div>
+        <div className="cooper-size">
+          <label className="transition-speed-control">
+            <span>Size</span>
+            <input className="transition-speed-slider" type="range" min={minCursorSize} max={maxCursorSize} step={4}
+              aria-label="Cursor size" aria-valuetext={size + ' pixels, ' + percent + '%'} value={size}
+              onChange={event => onSize(event.currentTarget.valueAsNumber)} />
+            <output><strong>{size} px</strong><span>{percent}%</span></output>
+          </label>
+          <button type="button" className="drawer-icon-btn" aria-label="Reset cursor size"
+            title={`Reset to ${defaultCursorSize} px (100%)`} disabled={size === defaultCursorSize}
+            onClick={() => onSize(defaultCursorSize)}>
+            <RotateCcw size={16} />
+          </button>
         </div>
         <CursorPlaybook live={live} />
       </DemoPanel>

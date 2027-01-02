@@ -1,4 +1,5 @@
 import { memo, useCallback, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { PawPrint } from 'lucide-react';
 import { actions, CooperAnimation, sampleTime, type CooperAnimationHandle, type Action, type CooperAudio, type Selection } from '@johnson7543/cooper';
 import { DemoChoice, DemoControls, DemoPanel } from '../demo-ui/DemoChrome';
 import { FrameStrip, Inspector, type Background } from './Inspector';
@@ -6,7 +7,7 @@ import { directions, displayName } from './labels';
 import { Preview } from './Preview';
 
 export interface ViewProps {
-  menu: ReactNode;
+  tools: ReactNode;
   paused: boolean;
   reduced: boolean;
   bones: boolean;
@@ -51,7 +52,7 @@ const ActionGrid = memo(function ActionGrid({ clip, dir, animate, onChoose }: Se
   </div>;
 });
 
-export function Playground({ menu, paused, reduced, selection, onSelect, audio, meowRef, bones,
+export function Playground({ tools, paused, reduced, selection, onSelect, audio, meowRef, bones,
   background, onBackground }: PlaygroundProps) {
   const { clip, dir } = selection;
   const player = useRef<CooperAnimationHandle>(null);
@@ -97,7 +98,10 @@ export function Playground({ menu, paused, reduced, selection, onSelect, audio, 
     <DemoControls>
       <FrameStrip {...selection} frame={frame} bones={bones} onSeek={seek} />
       <DemoPanel>
-        {menu}
+        <div className="action-buttons-row">
+          <span className="cooper-panel-heading"><PawPrint size={15} aria-hidden="true" />Actions</span>
+          {tools}
+        </div>
         <ActionGrid {...selection} animate={!paused && !reduced} onChoose={choose} />
         <Inspector {...selection} frame={frame} speed={speed} onSpeed={setSpeed} playing={playing}
           onSeek={seek} onPlay={() => {

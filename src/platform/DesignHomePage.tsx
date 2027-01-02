@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { GitFork } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { TREE_THEME_PRESETS } from 'designqr';
+import { GitHubLink } from '../components/GitHubLink';
 
 const springTheme = TREE_THEME_PRESETS.spring;
 
@@ -100,14 +100,7 @@ export function DesignHomePage() {
           </Link>
 
           <nav className="design-site-nav" aria-label="Primary navigation">
-            <a
-              href="https://github.com/johnson7543/design"
-              target="_blank"
-              rel="noreferrer"
-            >
-              GitHub
-              <GitFork size={14} aria-hidden="true" />
-            </a>
+            <GitHubLink productName="Design Hub" />
           </nav>
         </header>
 
