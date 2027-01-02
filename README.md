@@ -13,8 +13,9 @@ Try [Design QR](https://design.johnson7543.com/qr) to turn a URL into a seasonal
 Try [Pullground](https://design.johnson7543.com/pullground) for playful pull
 gestures with basketball, darts, bowling, and stone skipping.
 
-Open Cooper at `/cooper` to try an animated cat cursor. Switch to Playground
-to preview 16 actions in eight directions, inspect the rig and export a React example.
+Try [Cooper](https://design.johnson7543.com/cooper) for an animated Canvas 2D
+cat cursor, a seated pointer-watching cat, yarn physics, and 16 procedural
+actions in eight directions.
 
 ## Run the app locally
 
@@ -54,9 +55,10 @@ themes.
 
 ### Cooper
 
-Wrap your React 19 app in `<CooperProvider>` from
-[`@johnson7543/cooper`](packages/cooper/README.md) to make Cooper the page cursor.
-Use `<Cooper />` for an interactive playground or `<CooperAnimation />` for playback. Run
-`npm run pack:cooper` or download the package from the demo's React export.
-See the [example app](examples/cooper-consumer/App.tsx) for interactivity,
-playback and ref commands.
+[![npm](https://img.shields.io/npm/v/@johnson7543/cooper?logo=npm)](https://www.npmjs.com/package/@johnson7543/cooper)
+[![npm downloads](https://img.shields.io/npm/dm/@johnson7543/cooper?logo=npm)](https://www.npmjs.com/package/@johnson7543/cooper)
+
+Reusable React components for an animated Canvas 2D cat cursor (`CooperProvider`), pointer-watching cat (`CooperWatcher`), interactive yarn playground (`Cooper`), and standalone animation player (`CooperAnimation`).
+[`packages/cooper`](packages/cooper). See its
+[`README`](packages/cooper/README.md) for installation, examples, props, and
+standalone JavaScript usage.
